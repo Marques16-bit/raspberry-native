@@ -1,0 +1,42 @@
+name: Tests
+
+# Runs the whole test suite on GitHub: the translator against the recorded results of a real CPU JIT, the
+# synthetic program end to end (translated, compiled with gcc and clang, run), the workspace rules and the menu server.
+# Needs nothing from outside the repository. A push made by "Apply update zip" does not start it (GitHub does not
+# run workflows for pushes made with the workflow's own token): start it by hand from the Actions tab.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'update-*.zip'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: C compilers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc clang
+          gcc --version | head -1
+          clang --version | head -1
+
+      - name: Translator against the recorded CPU results
+        run: python3 -m raspberry selftest
+
+      - name: Unit and end-to-end tests
+        run: python3 -m unittest discover -s tests -v

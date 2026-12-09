@@ -1,0 +1,86 @@
+name: PS4 self-test package
+
+# Builds a PS4 package from a SYNTHETIC program (the one the tests use; no game is involved) to try the whole
+# chain: translate -> C for the PS4 -> ELF -> .pkg. The package is kept as an artifact.
+# NEVER RUN BEFORE this was written: if a step fails, the log says which; docs/PS4.md explains the parts.
+# Games cannot be packaged here (they must not be uploaded to GitHub): package them on your own Linux computer.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selftest-pkg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld cmake ninja-build unzip file
+          clang --version | head -1
+
+      - name: PS4 SDK and OpenOrbis tools
+        run: bash ps4/fetch-sdk.sh
+
+      - name: OpenSSL 1.1 for PkgTool.Core (unpacked into the work folder; nothing is installed)
+        run: |
+          set -euo pipefail
+          mkdir -p ps4/sdk-dl/dl ps4/sdk-dl/libssl1.1
+          got=0
+          for url in \
+            http://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2_amd64.deb \
+            http://security.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2.24_amd64.deb \
+            http://security.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2.23_amd64.deb; do
+            if curl -fsSL -o ps4/sdk-dl/dl/libssl1.1.deb "$url"; then got=1; echo "downloaded $url"; break; fi
+          done
+          [ "$got" = 1 ] || { echo "::error::could not download libssl 1.1"; exit 1; }
+          dpkg-deb -x ps4/sdk-dl/dl/libssl1.1.deb ps4/sdk-dl/libssl1.1
+          dir="$PWD/ps4/sdk-dl/libssl1.1/usr/lib/x86_64-linux-gnu"
+          ls "$dir"/libssl.so.1.1 "$dir"/libcrypto.so.1.1
+          echo "LD_LIBRARY_PATH=$dir" >> "$GITHUB_ENV"
+          echo "CLR_OPENSSL_VERSION_OVERRIDE=1.1" >> "$GITHUB_ENV"
+
+      - name: Make the synthetic game
+        run: |
+          python3 -m raspberry --root "$PWD/work/RaspBerry" init
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "tests")
+          import programs
+          nso, npdm, _ = programs.arithmetic_program()
+          programs.write_exefs(Path("work/RaspBerry/Games/selftest"), nso, npdm)
+          PY
+          python3 -m raspberry --root "$PWD/work/RaspBerry" scan
+
+      - name: Translate and package
+        run: python3 -m raspberry --root "$PWD/work/RaspBerry" build selftest --allow-unlisted
+
+      - name: Keep the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: raspberry-native-selftest-pkg
+          path: work/RaspBerry/data/pkg/*.pkg
+          if-no-files-found: error
+
+      - name: Keep the logs when something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps4-selftest-logs
+          path: |
+            work/RaspBerry/logs
+            work/RaspBerry/cache/selftest/MANIFEST.txt
+          if-no-files-found: ignore
