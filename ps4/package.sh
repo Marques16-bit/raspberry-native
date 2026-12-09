@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# package.sh <project-dir> <elf> <out-dir> <title> <title-id> <content-id> [icon0.png]
+# ELF + the game's segments -> a .pkg. The layout is the one that loaded on a PS4 Pro for the previous project
+# (OpenOrbis samples/piglet modules, paid 0x3800000000000011, SFO category gd). NEVER RUN ON A CONSOLE YET.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+source "$HERE/env.sh"
+PROJ="$(cd "$1" && pwd)"; ELF="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; OUT="$3"; TITLE="$4"; TID="$5"; CID="$6"; ICON="${7:-}"
+BIN="$PS4_SDK/bin/linux"
+pkgtool() {
+    if [ -x "$BIN/PkgTool.Core" ]; then "$BIN/PkgTool.Core" "$@"
+    elif [ -f "$BIN/PkgTool.Core.dll" ]; then dotnet "$BIN/PkgTool.Core.dll" "$@"
+    else echo "PkgTool.Core not found in $BIN" >&2; return 127; fi
+}
+export DOTNET_ROLL_FORWARD=LatestMajor DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 CLR_OPENSSL_VERSION_OVERRIDE=1.1
+export OO_PS4_TOOLCHAIN="$PS4_SDK"
+ST="$PROJ/stage-pkg"; rm -rf "$ST"; mkdir -p "$ST/sce_sys/about" "$ST/sce_module" "$ST/assets/rb" "$OUT"
+[ -n "$ICON" ] && [ -f "$ICON" ] && cp "$ICON" "$ST/sce_sys/icon0.png"
+"$BIN/create-fself" -in="$ELF" -out="$ST/x.oelf" --eboot "$ST/eboot.bin" --paid 0x3800000000000011 >/dev/null
+rm -f "$ST/x.oelf"
+cp "$OO_TOOLCHAIN/samples/piglet/sce_sys/about/right.sprx" "$ST/sce_sys/about/"
+cp "$OO_TOOLCHAIN/samples/piglet/sce_module/libc.prx" "$OO_TOOLCHAIN/samples/piglet/sce_module/libSceFios2.prx" "$ST/sce_module/"
+cp "$PROJ"/data/*.bin "$ST/assets/rb/"
+FILES="eboot.bin sce_sys/param.sfo sce_sys/about/right.sprx sce_module/libc.prx sce_module/libSceFios2.prx"
+[ -f "$ST/sce_sys/icon0.png" ] && FILES="$FILES sce_sys/icon0.png"
+for f in "$ST"/assets/rb/*.bin; do FILES="$FILES assets/rb/$(basename "$f")"; done
+(
+    cd "$ST"
+    SFO=sce_sys/param.sfo
+    pkgtool sfo_new $SFO >/dev/null
+    s() { pkgtool sfo_setentry $SFO "$1" --type "$2" --maxsize "$3" --value "$4" >/dev/null; }
+    s APP_TYPE Integer 4 1;  s APP_VER Utf8 8 "01.00";  s ATTRIBUTE Integer 4 0;  s CATEGORY Utf8 4 gd
+    s SYSTEM_VER Integer 4 0;  s CONTENT_ID Utf8 48 "$CID";  s DOWNLOAD_DATA_SIZE Integer 4 0
+    s TITLE Utf8 128 "$TITLE";  s TITLE_ID Utf8 12 "$TID";  s VERSION Utf8 8 "01.00"
+    "$BIN/create-gp4" -out pkg.gp4 --content-id="$CID" --files "$FILES" >/dev/null
+    pkgtool pkg_build pkg.gp4 "$(cd "$OUT" && pwd)" >/dev/null
+)
+ls -la "$OUT"

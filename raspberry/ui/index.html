@@ -1,0 +1,435 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>raspberry native</title>
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<style>
+:root{
+  --bg:#0b0710; --surface:#150d1c; --surface2:#1d1226; --line:#2f1d3b; --text:#f4ecf9; --muted:#a493b4;
+  --berry:#ff5b8a; --on-berry:#2a0715; --berry-d:#b3214f; --blue:#5aa9ff; --violet:#b28cff; --green:#5fd07d; --amber:#ffb84d; --red:#ff6b6b;
+  --r:12px;
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#fbf6fc; --surface:#ffffff; --surface2:#f4eaf7; --line:#e3d2ea; --text:#2a1633; --muted:#6f5a7e;
+    --berry:#c4214f; --on-berry:#ffffff; --berry-d:#8f1238; --blue:#1e6fd1; --violet:#6a3fc7; --green:#1d8a3c; --amber:#a35f00; --red:#c0292b; }
+}
+*{box-sizing:border-box}
+html{color-scheme:dark light}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px 48px}
+header{display:flex;align-items:center;gap:14px;padding:22px 0 14px}
+header img{width:40px;height:50px}
+header h1{margin:0;font-size:24px;letter-spacing:-.02em;font-weight:800}
+header h1 b{color:var(--berry)}
+.ver{margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px}
+.banner{border:1px solid var(--line);border-left:4px solid var(--amber);background:var(--surface);border-radius:var(--r);padding:12px 16px;margin:0 0 16px;font-size:14px}
+.banner strong{color:var(--amber)}
+nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px;overflow-x:auto}
+nav button{background:none;border:0;color:var(--muted);padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+nav button:hover{color:var(--text)}
+nav button[aria-selected=true]{color:var(--text);border-bottom-color:var(--berry)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--berry);outline-offset:2px}
+h2{font-size:18px;margin:0 0 12px}
+h3{font-size:16px;margin:0}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grow{flex:1 1 auto}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.t-switch1{color:var(--blue);border-color:var(--blue)}
+.t-switch2{color:var(--violet);border-color:var(--violet)}
+.s-packaged{color:var(--green);border-color:var(--green)}
+.s-translated{color:var(--blue);border-color:var(--blue)}
+.s-refused{color:var(--amber);border-color:var(--amber)}
+.s-failed,.s-fails{color:var(--red);border-color:var(--red)}
+.s-untested{color:var(--muted)}
+.s-translates{color:var(--blue);border-color:var(--blue)}
+.s-boots,.s-runs{color:var(--green);border-color:var(--green)}
+.res{background:var(--surface2);border-radius:8px;padding:10px 12px;margin:10px 0 0;font-size:14px}
+button.btn{background:var(--berry);color:var(--on-berry);border:0;border-radius:8px;padding:8px 16px;font:inherit;font-weight:700;cursor:pointer}
+button.btn:hover{filter:brightness(1.08)}
+button.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+button.ghost{background:none;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+button.ghost:hover{border-color:var(--berry)}
+button.danger:hover{border-color:var(--red);color:var(--red)}
+label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);cursor:pointer}
+input[type=text],input[type=number],select,textarea{background:var(--surface2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;width:100%}
+textarea{min-height:58px;resize:vertical}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:6px 18px;padding:12px 0;border-top:1px solid var(--line);align-items:center}
+.opt:first-of-type{border-top:0}
+.opt .help{grid-column:1;color:var(--muted);font-size:13px;margin:0}
+.opt .ctl{grid-row:1;grid-column:2}
+@media(max-width:640px){.opt{grid-template-columns:1fr}.opt .ctl{grid-row:auto;grid-column:1}}
+.grp{color:var(--berry);font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;margin:22px 0 2px}
+.bar{display:flex;height:22px;border-radius:8px;overflow:hidden;background:var(--surface2);border:1px solid var(--line);margin:10px 0 8px}
+.bar i{display:block;height:100%}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;border-top:0}
+pre.log{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:0;max-height:60vh;overflow:auto;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.form .full{grid-column:1/-1}
+.form label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px;font-weight:600}
+@media(max-width:640px){.form{grid-template-columns:1fr}}
+.strip{position:sticky;top:0;z-index:5;background:var(--surface);border:1px solid var(--berry);border-radius:var(--r);padding:10px 14px;margin-bottom:14px;display:flex;gap:12px;align-items:center}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--berry);animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none;border-top-color:var(--line);background:var(--berry)}}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:8px 16px;font-size:14px;z-index:9}
+.toast.err{border-color:var(--red);color:var(--red)}
+code{background:var(--surface2);border-radius:5px;padding:1px 6px;font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.empty{text-align:center;padding:34px 16px}
+.empty img{width:64px;opacity:.9}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/mark.svg" alt="">
+    <h1>raspberry <b>native</b></h1>
+    <div class="ver"><span id="ver"></span></div>
+  </header>
+  <div class="banner" id="banner"></div>
+  <nav role="tablist" id="tabs"></nav>
+  <div id="strip"></div>
+  <main id="view"></main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script>
+"use strict";
+const TOKEN = "__RB_TOKEN__";
+
+const T = {
+  en: {
+    banner: "<strong>Foundation build.</strong> This version translates the integer part of AArch64 code and the Horizon system calls. Floating-point and NEON instructions are not translated yet, so real games will not run. Nothing here has been run on a console.",
+    tabs: {library: "Library", list: "Game list", options: "Options", space: "Space", log: "Log"},
+    groups: {storage: "Space", games: "Games", translation: "Translation", runtime: "Runtime", build: "Build", menu: "Menu"},
+    tier: {switch1: "Switch 1", switch2: "Switch 2 · experimental"},
+    status: {untested: "untested", translates: "translates", boots: "boots", runs: "runs", fails: "fails"},
+    result: {packaged: "packaged", translated: "translated", refused: "refused", failed: "failed"},
+    emptyTitle: "No games yet", emptyBody: "Put one folder per game in <code>%s</code>, each with the extracted ExeFS (an <code>exefs</code> folder with <code>main</code>, <code>rtld</code>, <code>main.npdm</code>...). Then reload.",
+    folder: "folder", titleId: "title id", inList: "in your list", notInList: "not in your list", by: "matched by",
+    coverage: "translated", lastBuild: "Last build", never: "not built yet",
+    translate: "Translate and package", running: "Working on", checkC: "Compile the C here to check it", allowAny: "Ignore the list and try anyway",
+    gameListTitle: "Your game list", gameListHelp: "Only games you choose. A game in the list is accepted; a Switch 1 game outside it needs enough translatable code; a Switch 2 game outside it is refused.",
+    name: "Name", tier_: "Console", status_: "Status", tid: "Title id (hex)", names: "Other names (comma separated)", notes: "Notes",
+    add: "Save game", edit: "Edit", remove: "Remove", clear: "New", saved: "Saved", removed: "Removed", cantRemove: "Nothing to remove: shipped entries are changed by saving a copy.",
+    optionsHelp: "Each option changes the result. Emulator options do not exist here, because nothing is emulated.",
+    ignored: "Ignored while loading the settings file",
+    spaceTitle: "Space for packages", free: "free", used: "used by packages", reserve: "kept free", usable: "available for new packages",
+    packages: "Packages made by raspberry-native", noPackages: "none yet", file: "File", game: "Game", size: "Size", built: "Built",
+    toolchain: "PS4 toolchain", toolReady: "Everything the package step needs was found. It has not been run against a real console.",
+    toolMissing: "The package step cannot run yet: these parts are missing (see docs/PS4.md). Translating still works.",
+    logTitle: "Log of the current or last build", noLog: "Nothing built in this session.",
+    errPrefix: "Error",
+  },
+  "pt-BR": {
+    banner: "<strong>Versão de fundação.</strong> Esta versão traduz a parte inteira do código AArch64 e as chamadas de sistema do Horizon. Instruções de ponto flutuante e NEON ainda não são traduzidas, então jogos de verdade ainda não rodam. Nada aqui foi executado em um console.",
+    tabs: {library: "Biblioteca", list: "Lista de jogos", options: "Opções", space: "Espaço", log: "Log"},
+    groups: {storage: "Espaço", games: "Jogos", translation: "Tradução", runtime: "Execução", build: "Compilação", menu: "Menu"},
+    tier: {switch1: "Switch 1", switch2: "Switch 2 · experimental"},
+    status: {untested: "não testado", translates: "traduz", boots: "inicia", runs: "roda", fails: "falha"},
+    result: {packaged: "empacotado", translated: "traduzido", refused: "recusado", failed: "falhou"},
+    emptyTitle: "Nenhum jogo ainda", emptyBody: "Coloque uma pasta por jogo em <code>%s</code>, cada uma com o ExeFS extraído (uma pasta <code>exefs</code> com <code>main</code>, <code>rtld</code>, <code>main.npdm</code>...). Depois recarregue.",
+    folder: "pasta", titleId: "title id", inList: "na sua lista", notInList: "fora da sua lista", by: "achado por",
+    coverage: "traduzido", lastBuild: "Última compilação", never: "ainda não compilado",
+    translate: "Traduzir e empacotar", running: "Trabalhando em", checkC: "Compilar o C aqui para conferir", allowAny: "Ignorar a lista e tentar mesmo assim",
+    gameListTitle: "Sua lista de jogos", gameListHelp: "Só os jogos que você escolhe. Jogo da lista é aceito; jogo de Switch 1 fora dela precisa de código traduzível suficiente; jogo de Switch 2 fora dela é recusado.",
+    name: "Nome", tier_: "Console", status_: "Estado", tid: "Title id (hex)", names: "Outros nomes (separados por vírgula)", notes: "Notas",
+    add: "Salvar jogo", edit: "Editar", remove: "Remover", clear: "Novo", saved: "Salvo", removed: "Removido", cantRemove: "Nada a remover: entradas que já vêm com o programa mudam salvando uma cópia.",
+    optionsHelp: "Cada opção muda o resultado. Opções de emulador não existem aqui, porque nada é emulado.",
+    ignored: "Ignorado ao ler o arquivo de opções",
+    spaceTitle: "Espaço para pacotes", free: "livre", used: "usado pelos pacotes", reserve: "mantido livre", usable: "disponível para pacotes novos",
+    packages: "Pacotes feitos pelo raspberry-native", noPackages: "nenhum ainda", file: "Arquivo", game: "Jogo", size: "Tamanho", built: "Feito em",
+    toolchain: "Ferramentas do PS4", toolReady: "Tudo o que a etapa do pacote precisa foi encontrado. Ela nunca foi executada contra um console de verdade.",
+    toolMissing: "A etapa do pacote ainda não pode rodar: faltam estas partes (veja docs/PS4.md). Traduzir continua funcionando.",
+    logTitle: "Log da compilação atual ou da última", noLog: "Nada foi compilado nesta sessão.",
+    errPrefix: "Erro",
+  },
+};
+
+let S = null;            // last state from the server
+let tab = "library";
+let logLines = [];
+let nextLine = 0;
+let job = {running: false, game_id: ""};
+let draft = null;        // game being edited in the list tab
+const perGame = {};      // per-game checkboxes of the library
+
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const L = () => T[(S && S.settings.find((o) => o.key === "language")?.value) || "en"] || T.en;
+
+async function api(path, body) {
+  const opt = {headers: {"X-RB-Token": TOKEN}};
+  if (body !== undefined) {
+    opt.method = "POST";
+    opt.headers["Content-Type"] = "application/json";
+    opt.body = JSON.stringify(body);
+  }
+  const r = await fetch(path, opt);
+  let j = {};
+  try { j = await r.json(); } catch (e) { j = {error: "bad response"}; }
+  if (!r.ok) throw new Error(j.error || String(r.status));
+  return j;
+}
+
+let toastTimer = 0;
+function toast(msg, bad) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "toast" + (bad ? " err" : "");
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, bad ? 6000 : 2200);
+}
+
+function bytes(n) {
+  if (n >= 2 ** 30) return (n / 2 ** 30).toFixed(1) + " GB";
+  if (n >= 2 ** 20) return (n / 2 ** 20).toFixed(0) + " MB";
+  return Math.round(n / 1024) + " KB";
+}
+
+async function refresh() {
+  S = await api("/api/state");
+  const lang = L();
+  document.documentElement.lang = S.settings.find((o) => o.key === "language").value;
+  $("ver").textContent = "v" + S.version;
+  $("banner").innerHTML = lang.banner;
+  renderTabs();
+  render();
+}
+
+function renderTabs() {
+  const names = L().tabs;
+  $("tabs").innerHTML = Object.keys(names).map((k) =>
+    `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${esc(names[k])}</button>`).join("");
+}
+
+function render() {
+  const v = $("view");
+  const fn = {library: viewLibrary, list: viewList, options: viewOptions, space: viewSpace, log: viewLog}[tab];
+  v.innerHTML = fn();
+  renderStrip();
+}
+
+function renderStrip() {
+  const el = $("strip");
+  if (!job.running) { el.innerHTML = ""; return; }
+  const last = logLines.length ? logLines[logLines.length - 1] : "";
+  el.innerHTML = `<div class="strip"><span class="spin"></span><div class="grow"><strong>${esc(L().running)} ${esc(job.game_id)}</strong><div class="muted small">${esc(last)}</div></div></div>`;
+}
+
+// ---- library
+function gameTitle(g) { return g.match ? g.match.name : (g.npdm_name || g.folder); }
+
+function viewLibrary() {
+  const lang = L();
+  if (!S.games.length) {
+    return `<div class="card empty"><img src="/mark.svg" alt=""><h2>${esc(lang.emptyTitle)}</h2><p class="muted">${lang.emptyBody.replace("%s", esc(S.root + "/Games"))}</p></div>`;
+  }
+  return S.games.map((g) => {
+    const tier = g.match ? g.match.tier : g.tier_hint;
+    const st = g.match ? g.match.status : "";
+    const pg = perGame[g.id] || {};
+    const last = g.last;
+    let res = `<div class="res muted">${esc(lang.lastBuild)}: ${esc(lang.never)}</div>`;
+    if (last) {
+      const cov = last.coverage != null ? ` · ${last.coverage}% ${esc(lang.coverage)}` : "";
+      res = `<div class="res"><span class="pill s-${esc(last.status)}">${esc(lang.result[last.status] || last.status)}</span>${esc(cov)}<div style="margin-top:6px">${esc(last.message)}</div></div>`;
+    }
+    const where = g.match
+      ? `${esc(lang.inList)} (${esc(lang.by)} ${esc(g.match.how === "title_id" ? lang.titleId : lang.name.toLowerCase())})`
+      : esc(lang.notInList);
+    return `<article class="card">
+      <div class="row"><h3 class="grow">${esc(gameTitle(g))}</h3>
+        <span class="pill t-${esc(tier)}">${esc(lang.tier[tier] || tier)}</span>
+        ${st ? `<span class="pill s-${esc(st)}">${esc(lang.status[st] || st)}</span>` : ""}</div>
+      <p class="muted small" style="margin:6px 0 0">${esc(lang.folder)}: Games/${esc(g.folder)}${g.title_id ? " · " + esc(lang.titleId) + " " + esc(g.title_id) : ""} · ${where}${g.error ? ` · <span style="color:var(--red)">${esc(g.error)}</span>` : ""}</p>
+      ${res}
+      <div class="row" style="margin-top:12px">
+        <label class="chk"><input type="checkbox" data-pg="${esc(g.id)}" data-k="check_c" ${pg.check_c ? "checked" : ""}> ${esc(lang.checkC)}</label>
+        <label class="chk"><input type="checkbox" data-pg="${esc(g.id)}" data-k="allow_unlisted" ${pg.allow_unlisted ? "checked" : ""}> ${esc(lang.allowAny)}</label>
+        <span class="grow"></span>
+        <button class="btn" data-action="build" data-id="${esc(g.id)}" ${job.running ? "disabled" : ""}>${esc(lang.translate)}</button>
+      </div></article>`;
+  }).join("");
+}
+
+// ---- game list
+function blankGame() { return {id: "", name: "", tier: "switch1", title_id: "", match_names: [], status: "untested", notes: "", tested_on: ""}; }
+
+function viewList() {
+  const lang = L();
+  const d = draft || blankGame();
+  const rows = S.catalog.map((g) => `<tr>
+      <td><strong>${esc(g.name)}</strong><div class="muted small">${esc(g.id)}${g.title_id ? " · " + esc(g.title_id) : ""}</div>${g.notes ? `<div class="muted small">${esc(g.notes)}</div>` : ""}</td>
+      <td><span class="pill t-${esc(g.tier)}">${esc(lang.tier[g.tier] || g.tier)}</span></td>
+      <td><span class="pill s-${esc(g.status)}">${esc(lang.status[g.status] || g.status)}</span></td>
+      <td style="white-space:nowrap"><button class="ghost" data-action="edit" data-id="${esc(g.id)}">${esc(lang.edit)}</button>
+        <button class="ghost danger" data-action="remove" data-id="${esc(g.id)}">${esc(lang.remove)}</button></td></tr>`).join("");
+  const opts = (arr, cur, tr) => arr.map((x) => `<option value="${esc(x)}" ${x === cur ? "selected" : ""}>${esc(tr[x] || x)}</option>`).join("");
+  return `<h2>${esc(lang.gameListTitle)}</h2><p class="muted small">${esc(lang.gameListHelp)}</p>
+    <div class="card"><table><thead><tr><th>${esc(lang.name)}</th><th>${esc(lang.tier_)}</th><th>${esc(lang.status_)}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="card"><form id="gform" class="form" autocomplete="off">
+      <div><label for="f_name">${esc(lang.name)}</label><input type="text" id="f_name" value="${esc(d.name)}" required></div>
+      <div><label for="f_tid">${esc(lang.tid)}</label><input type="text" id="f_tid" value="${esc(d.title_id)}" maxlength="18"></div>
+      <div><label for="f_tier">${esc(lang.tier_)}</label><select id="f_tier">${opts(S.tiers, d.tier, lang.tier)}</select></div>
+      <div><label for="f_status">${esc(lang.status_)}</label><select id="f_status">${opts(S.statuses, d.status, lang.status)}</select></div>
+      <div class="full"><label for="f_names">${esc(lang.names)}</label><input type="text" id="f_names" value="${esc((d.match_names || []).join(", "))}"></div>
+      <div class="full"><label for="f_notes">${esc(lang.notes)}</label><textarea id="f_notes">${esc(d.notes)}</textarea></div>
+      <div class="full row"><button class="btn" type="submit">${esc(lang.add)}</button><button class="ghost" type="button" data-action="clear">${esc(lang.clear)}</button></div>
+    </form></div>`;
+}
+
+// ---- options
+function viewOptions() {
+  const lang = L();
+  let html = `<p class="muted small">${esc(lang.optionsHelp)}</p>`;
+  let group = "";
+  for (const o of S.settings) {
+    if (o.group !== group) { group = o.group; html += `<div class="grp">${esc(lang.groups[group] || group)}</div>`; }
+    let ctl;
+    if (o.kind === "bool") {
+      ctl = `<label class="chk" style="justify-content:flex-end"><input type="checkbox" data-opt="${esc(o.key)}" ${o.value ? "checked" : ""}> ${o.value ? "on" : "off"}</label>`;
+    } else if (o.kind === "int") {
+      ctl = `<input type="number" data-opt="${esc(o.key)}" value="${esc(o.value)}" min="${esc(o.lo)}" max="${esc(o.hi)}">`;
+    } else {
+      ctl = `<select data-opt="${esc(o.key)}">${o.choices.map((c) => `<option ${c === o.value ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
+    }
+    html += `<div class="opt"><div><strong>${esc(o.label)}</strong></div><div class="ctl">${ctl}</div>${o.help ? `<p class="help">${esc(o.help)}</p>` : ""}</div>`;
+  }
+  if (S.settings_notes && S.settings_notes.length) {
+    html += `<div class="card" style="margin-top:18px"><strong>${esc(lang.ignored)}</strong><ul class="muted small">${S.settings_notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>`;
+  }
+  return html;
+}
+
+// ---- space
+function viewSpace() {
+  const lang = L();
+  const b = S.storage;
+  const total = b.free + b.packages || 1;
+  const usable = b.usable, reserve = Math.min(b.reserve, Math.max(0, b.free - usable));
+  const w = (n) => (100 * n / total).toFixed(2) + "%";
+  const pk = b.packages_list;
+  const rows = pk.length ? pk.map((p) => `<tr><td><code>${esc(p.pkg_file)}</code></td><td>${esc(p.game_id)}</td><td>${esc(bytes(p.size))}</td><td>${esc(new Date(p.built_at * 1000).toLocaleString())}</td></tr>`).join("")
+    : `<tr><td colspan="4" class="muted">${esc(lang.noPackages)}</td></tr>`;
+  const tool = S.toolchain_missing.length
+    ? `<p>${esc(lang.toolMissing)}</p><ul class="small muted">${S.toolchain_missing.map((m) => `<li><code>${esc(m)}</code></li>`).join("")}</ul>`
+    : `<p>${esc(lang.toolReady)}</p>`;
+  return `<div class="card"><h2>${esc(lang.spaceTitle)}</h2>
+      <div class="bar" role="img" aria-label="${esc(bytes(usable) + " " + lang.usable)}">
+        <i style="width:${w(b.packages)};background:var(--berry)"></i><i style="width:${w(usable)};background:var(--green)"></i><i style="width:${w(reserve)};background:var(--muted);opacity:.5"></i></div>
+      <div class="legend">
+        <span style="--c:var(--berry)">${esc(bytes(b.packages))} ${esc(lang.used)}</span>
+        <span style="--c:var(--green)">${esc(bytes(usable))} ${esc(lang.usable)}</span>
+        <span style="--c:var(--muted)">${esc(bytes(reserve))} ${esc(lang.reserve)}</span>
+        <span>${esc(bytes(b.free))} ${esc(lang.free)}</span></div></div>
+    <div class="card"><h2>${esc(lang.packages)}</h2><table><thead><tr><th>${esc(lang.file)}</th><th>${esc(lang.game)}</th><th>${esc(lang.size)}</th><th>${esc(lang.built)}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="card"><h2>${esc(lang.toolchain)}</h2>${tool}</div>`;
+}
+
+// ---- log
+function viewLog() {
+  const lang = L();
+  return `<h2>${esc(lang.logTitle)}</h2><pre class="log" id="logbox">${logLines.length ? esc(logLines.join("\n")) : esc(lang.noLog)}</pre>`;
+}
+
+// ---- build
+async function pollJob() {
+  for (;;) {
+    let j;
+    try { j = await api("/api/job?since=" + nextLine); } catch (e) { toast(e.message, true); break; }
+    if (j.lines.length) { logLines.push(...j.lines); nextLine = j.next; }
+    job = {running: j.running, game_id: j.game_id};
+    renderStrip();
+    if (tab === "log") {
+      const box = $("logbox");
+      if (box) { box.textContent = logLines.join("\n"); box.scrollTop = box.scrollHeight; }
+    }
+    if (!j.running) {
+      if (j.result) logLines.push("", `=> ${j.result.status}: ${j.result.message}`);
+      await refresh();
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 700));
+  }
+}
+
+async function startBuild(id) {
+  const pg = perGame[id] || {};
+  logLines = []; nextLine = 0;
+  try {
+    await api("/api/build", {game_id: id, check_c: !!pg.check_c, allow_unlisted: !!pg.allow_unlisted});
+  } catch (e) { toast(e.message, true); return; }
+  job = {running: true, game_id: id};
+  render();
+  pollJob();
+}
+
+// ---- events
+document.addEventListener("click", async (ev) => {
+  const t = ev.target.closest("[data-tab],[data-action]");
+  if (!t) return;
+  try {
+    if (t.dataset.tab) { tab = t.dataset.tab; renderTabs(); render(); return; }
+    const a = t.dataset.action, id = t.dataset.id;
+    if (a === "build") await startBuild(id);
+    else if (a === "edit") { draft = {...S.catalog.find((g) => g.id === id)}; render(); document.getElementById("f_name")?.focus(); }
+    else if (a === "clear") { draft = null; render(); }
+    else if (a === "remove") {
+      const r = await api("/api/catalog", {action: "remove", id});
+      toast(r.ok ? L().removed : L().cantRemove, !r.ok);
+      await refresh();
+    }
+  } catch (e) { toast(L().errPrefix + ": " + e.message, true); }
+});
+
+document.addEventListener("change", async (ev) => {
+  const t = ev.target;
+  try {
+    if (t.dataset.pg) { (perGame[t.dataset.pg] ||= {})[t.dataset.k] = t.checked; return; }
+    if (t.dataset.opt) {
+      const v = t.type === "checkbox" ? t.checked : t.value;
+      await api("/api/settings", {[t.dataset.opt]: v});
+      toast(L().saved);
+      await refresh();
+    }
+  } catch (e) {
+    toast(L().errPrefix + ": " + e.message, true);
+    await refresh();
+  }
+});
+
+document.addEventListener("submit", async (ev) => {
+  if (ev.target.id !== "gform") return;
+  ev.preventDefault();
+  const g = {
+    id: draft ? draft.id : "",
+    name: $("f_name").value, tier: $("f_tier").value, title_id: $("f_tid").value.trim(), status: $("f_status").value,
+    match_names: $("f_names").value.split(",").map((x) => x.trim()).filter(Boolean), notes: $("f_notes").value,
+    tested_on: draft ? draft.tested_on : "",
+  };
+  try {
+    await api("/api/catalog", {game: g});
+    toast(L().saved);
+    draft = null;
+    await refresh();
+  } catch (e) { toast(L().errPrefix + ": " + e.message, true); }
+});
+
+refresh().then(async () => {
+  const j = await api("/api/job?since=0");
+  if (j.running) { logLines = j.lines.slice(); nextLine = j.next; job = {running: true, game_id: j.game_id}; render(); pollJob(); }
+}).catch((e) => { $("view").innerHTML = `<div class="card">${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>

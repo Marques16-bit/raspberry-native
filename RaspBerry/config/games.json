@@ -1,0 +1,14 @@
+{
+  "games": [
+    {
+      "id": "spongebob-titans-of-the-tide",
+      "name": "SpongeBob SquarePants: Titans of the Tide",
+      "tier": "switch2",
+      "title_id": "",
+      "match_names": ["SpongeBob Titans of the Tide", "Titans of the Tide"],
+      "status": "untested",
+      "notes": "Chosen as a Switch 2 test game. Nothing has been run: add the title id when you have it.",
+      "tested_on": ""
+    }
+  ]
+}
