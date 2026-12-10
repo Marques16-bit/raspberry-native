@@ -15,12 +15,22 @@ carries an SPDX header.
 * **Peanuts Native** and similar native-port projects, for the idea of a Switch game running as a native program instead
   of inside an emulator. No code taken.
 
+## Format references (no code taken)
+
+* The **Switchbrew wiki** pages on the NCA, XCI, PFS0 / HFS0, ticket and RomFS formats, and the documentation and headers of
+  **hactool** (SciresM, ISC licence), were read to learn how a Switch dump is laid out and encrypted. The reader in
+  `raspberry/` (`containers.py`, `nca.py`, `keys.py`, `romfs.py`, `intake.py`) was written separately from those notes; no code
+  from hactool or any other tool is included. The AES test vectors in `tests/test_crypto.py` are the published ones (FIPS-197,
+  NIST SP 800-38A, IEEE 1619).
+
 ## Used as a tool, not shipped
 
 * **Dynarmic**, as built in the **Eden** emulator (Eden is GPL-3.0-or-later; Dynarmic was originally released under 0BSD), acts as the
   independent judge of the translator: `tools/oracle/` is a small program that drives it, and `tests/vectors/` holds the
   results it produced. Neither Eden nor Dynarmic source is included in this repository, and nothing here is meant
   for upstream Eden. The Eden project does not accept AI-generated contributions and is not affiliated with this project.
+* The Python package **cryptography** (Apache-2.0 / BSD), required to open `.nsp` / `.xci` files, and **Pillow** (HPND), optional
+  for the package icon: installed by you with `pip`, not included.
 * **OpenOrbis PS4 Toolchain** and **orbis-sdk-v1 / orbis-compat** from the
   `orbis-ports/orbis-porting-kit` release: downloaded by `ps4/fetch-sdk.sh` when you set up the package step, not
   redistributed here; each keeps its own licence. The package layout follows what the previous project from the same maintainer

@@ -2,6 +2,10 @@ __pycache__/
 *.pyc
 *.o
 tools/oracle/oracle
+/RaspBerry/Keys/*
+!/RaspBerry/Keys/README.txt
+/RaspBerry/Firmware/*
+!/RaspBerry/Firmware/README.txt
 /RaspBerry/Games/*
 !/RaspBerry/Games/README.txt
 /RaspBerry/data/pkg/*
@@ -16,3 +20,8 @@ ps4/sdk-dl/
 *.nsp
 *.xci
 *.nso
+*.nsz
+*.xcz
+*.nca
+*.tik
+*.keys

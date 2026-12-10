@@ -1,7 +1,14 @@
 # Architecture
 
 ```
-raspberry/            the tool (Python, no dependencies)
+raspberry/            the tool (Python; `cryptography` to open NSP/XCI, `pillow` optional for the icon)
+  crypto.py           AES-ECB / CTR / XTS with the Switch's tweak and counter layout (on `cryptography`)
+  keys.py             prod.keys / title.keys / tickets -> the key a given NCA needs
+  containers.py       .nsp (PFS0) and .xci (HFS0) readers over file windows; nothing is loaded whole
+  nca.py              NCA header and sections: decrypt, verify the key by looking at the data, PFS0 / RomFS views
+  romfs.py            RomFS reader, NACP (title, publisher, version)
+  intake.py           a dump -> what is inside (title, update, code, data, icon); extracts the ExeFS and the RomFS
+  firmware.py         the firmware folder: its version
   nso.py              ExeFS / NSO reader, LZ4, module layout (from 0x8000000)
   a64.py              the translator: one 32-bit instruction -> C statements or a control-flow record
   emit.py             how a control transfer is written once the function decides how a target is reached
@@ -18,9 +25,22 @@ raspberry/            the tool (Python, no dependencies)
 runtime/              the C runtime the generated code links with (copied into each project)
 ps4/                  PS4 build: SDK fetch, ELF, package (never run on a console)
 tools/                vector generator, the Dynarmic oracle driver, mutation check, cover
-tests/                unit tests, synthetic programs, a small AArch64 assembler, committed golden vectors
+tests/                unit tests, synthetic programs, a synthetic dump writer (nxwrite.py), a small AArch64 assembler, committed golden vectors
 RaspBerry/            the user's folder (templates here)
 ```
+
+## From a dump to a package
+
+`workspace.scan()` lists `Games/`: loose ExeFS folders, and `.nsp` / `.xci` files (each opened with `intake.inspect`, which
+reads the metadata and the Control NCA, and only measures the sizes of the Program NCA's two sections). A base game
+and its newest update are paired by application id. `workspace.build()` then
+extracts the ExeFS of the update (or of the game) into a temporary folder, loads it like any ExeFS, translates it, and,
+before packaging, extracts the RomFS of the base game into the project's `data/` folder; both temporaries are deleted
+at the end whatever happens. Large files are never read whole: every reader works on windows of the file and CTR
+decryption starts at the byte asked for.
+
+Keys are verified by their effect, not by their name: a key is accepted when the decrypted section looks like what it should
+(the PFS0 magic, or a RomFS header of the right size); a wrong key gives a clear message instead of garbage.
 
 ## Translation model
 

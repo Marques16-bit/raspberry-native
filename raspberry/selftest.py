@@ -12,7 +12,7 @@ import os
 import shutil
 import subprocess
 import tempfile
-from collections import Counter, defaultdict
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 

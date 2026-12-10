@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
+import nxwrite as w  # noqa: E402
 import programs  # noqa: E402
 from raspberry.web import make_server  # noqa: E402
 from raspberry.workspace import Workspace  # noqa: E402
@@ -38,8 +39,12 @@ class Web(unittest.TestCase):
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.env = mock.patch.dict("os.environ", {"RB_SDK_DIR": self.tmp.name})
         self.env.start()
+        (Path(self.tmp.name) / "home").mkdir()
+        self.home = mock.patch.object(Path, "home", return_value=Path(self.tmp.name) / "home")    # not the real ~/.switch of whoever runs this
+        self.home.start()
 
     def tearDown(self):
+        self.home.stop()
         self.env.stop()
         self.srv.shutdown()
         self.srv.server_close()
@@ -149,6 +154,32 @@ class Web(unittest.TestCase):
         self.assertEqual(s["games"][0]["last"]["status"], "translated")
         _, j2 = self.j("GET", f"/api/job?since={j['next']}")
         self.assertEqual(j2["lines"], [])
+
+    def test_state_has_keys_and_firmware_and_never_a_key(self):
+        _, s = self.j("GET", "/api/state")
+        self.assertEqual((s["keys"]["files"], s["keys"]["header_key"], s["firmware"]["present"]), ([], False, False))
+        k = w.Keys()
+        (self.ws.keys_dir / "prod.keys").write_text(k.prod_keys())
+        w.firmware_folder(k, self.ws.firmware_dir, (20, 0, 0))
+        st, raw = self.call("GET", "/api/state")
+        s = json.loads(raw)
+        self.assertEqual((s["keys"]["header_key"], s["firmware"]["version"]), (True, "20.0.0"))
+        self.assertNotIn(k.header_key.hex().encode(), raw)
+        self.assertNotIn(k.master[0].hex().encode(), raw)
+
+    def test_a_game_file_dropped_in_games_is_built_from_the_menu(self):
+        k = w.Keys()
+        (self.ws.keys_dir / "prod.keys").write_text(k.prod_keys())
+        nso, npdm, _ = programs.arithmetic_program()
+        d = w.Dump(k, [("main", nso), ("main.npdm", npdm)], {"a": b"data"}, titles={0: ("Menu Game", "Someone")})
+        (self.ws.games / "menu game.nsp").write_bytes(d.nsp())
+        _, s = self.j("GET", "/api/state")
+        g = {x["id"]: x for x in s["games"]}["menu-game"]
+        self.assertEqual((g["kind"], g["name"], g["title_id"]), ("nsp", "Menu Game", "0100aaaa00001000"))
+        self.assertEqual(self.j("POST", "/api/build", {"game_id": "menu-game"})[0], 202)
+        j = self.wait_job()
+        self.assertEqual(j["result"]["status"], "translated", j["result"]["message"])
+        self.assertTrue(any("reading the code from menu game.nsp" in x for x in j["lines"]))
 
     def test_second_build_while_one_runs_is_refused(self):
         j = self.app.job

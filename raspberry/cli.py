@@ -26,7 +26,10 @@ def cmd_init(args) -> int:
     ws = _ws(args)
     if not ws.settings_path.exists():
         Settings().save(ws.settings_path)
-    print(f"ready: {ws.root.resolve()}\n  put each game's extracted ExeFS in {ws.games.resolve()}/<game name>/exefs")
+    print(f"ready: {ws.root.resolve()}\n"
+          f"  1. your keys (prod.keys, title.keys) go in {ws.keys_dir.resolve()}\n"
+          f"  2. your firmware dump (the .nca files) goes in {ws.firmware_dir.resolve()}\n"
+          f"  3. your games go in {ws.games.resolve()}: .nsp / .xci files, or one folder per game with the extracted ExeFS")
     return 0
 
 
@@ -34,10 +37,62 @@ def cmd_scan(args) -> int:
     ws = _ws(args)
     games = ws.scan()
     if not games:
-        print(f"no games in {ws.games} (each one needs a folder with exefs/main or exefs/rtld)")
+        print(f"no games in {ws.games} (.nsp / .xci files, or a folder with exefs/main or exefs/rtld)")
     for g in games:
         m = f" -> list: {g.match['name']} ({g.match['tier']}, {g.match['status']})" if g.match else " (not in your list)"
-        print(f"{g.id}: {g.npdm_name or g.folder} title id {g.title_id:016x}{m}{'  ERROR ' + g.error if g.error else ''}")
+        label = g.name or g.npdm_name or g.folder
+        extra = f" v{g.version}" if g.version else ""
+        size = f", data {g.romfs_bytes / 2**30:.2f} GB" if g.romfs_bytes else ""
+        print(f"{g.id}: {label}{extra} [{g.kind}] title id {g.title_id:016x}{size}{m}{'  ERROR ' + g.error if g.error else ''}")
+        for n in g.notes:
+            print(f"    note: {n}")
+    return 0
+
+
+def cmd_keys(args) -> int:
+    ws = _ws(args)
+    d = ws.keys().describe()
+    if not d["files"]:
+        print(f"no key files found: put prod.keys (and title.keys) in {ws.keys_dir.resolve()}")
+        return 1
+    print("read:", ", ".join(d["files"]))
+    print(f"header key: {'yes' if d['header_key'] else 'NO (without it nothing can be opened)'}")
+    print(f"master keys: {len(d['master_keys'])} (up to generation {d['highest_generation']})")
+    for name, gens in d["key_area_keys"].items():
+        print(f"key area key ({name}): {len(gens)} generations")
+    print(f"titlekeks: {len(d['titlekeks'])}   title keys: {d['title_keys']}")
+    if d["derived"]:
+        print("derived from other keys (not read from your file):", ", ".join(d["derived"]))
+    return 0 if d["header_key"] else 1
+
+
+def cmd_firmware(args) -> int:
+    ws = _ws(args)
+    f = ws.firmware()
+    if not f.present:
+        print(f"no firmware in {ws.firmware_dir.resolve()} (put the .nca files of your firmware dump there)")
+    else:
+        print(f"{f.nca_files} .nca files; version: {f.display or f.version or 'unknown'}")
+    for n in f.notes:
+        print("note:", n)
+    return 0 if f.present and f.version else 1
+
+
+def cmd_inspect(args) -> int:
+    """What is inside one .nsp / .xci, without building anything."""
+    from . import intake
+    from .crypto import CryptoMissing
+    ws = _ws(args)
+    try:
+        i = intake.inspect(args.file, ws.keys())
+    except (intake.IntakeError, CryptoMissing, OSError) as e:
+        print("error:", e, file=sys.stderr)
+        return 2
+    print(f"{i.name or '(no name)'}  by {i.publisher or '?'}   [{i.kind}, {i.meta_type}]")
+    print(f"title id {i.title_id:016x}   version {i.display_version or i.version}   key generation {i.key_generation}")
+    print(f"code (ExeFS): {i.exefs_bytes / 2**20:.1f} MB   data (RomFS): {i.romfs_bytes / 2**20:.1f} MB{'  (RomFS is a patch: not used)' if i.romfs_patched else ''}")
+    for n in i.notes:
+        print("note:", n)
     return 0
 
 
@@ -97,6 +152,11 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("init", help="create the RaspBerry folder").set_defaults(fn=cmd_init)
     sub.add_parser("scan", help="list the games found in Games/").set_defaults(fn=cmd_scan)
+    sub.add_parser("keys", help="show which of your keys were found (never prints a key)").set_defaults(fn=cmd_keys)
+    sub.add_parser("firmware", help="show which firmware version is in Firmware/").set_defaults(fn=cmd_firmware)
+    p = sub.add_parser("inspect", help="show what is inside one .nsp / .xci file")
+    p.add_argument("file")
+    p.set_defaults(fn=cmd_inspect)
     p = sub.add_parser("coverage", help="how much of an ExeFS the translator understands")
     p.add_argument("exefs")
     p.set_defaults(fn=cmd_coverage)

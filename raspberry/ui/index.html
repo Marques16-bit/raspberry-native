@@ -71,6 +71,9 @@ textarea{min-height:58px;resize:vertical}
 .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:8px 8px;border-top:1px solid var(--line);vertical-align:top}
+td,p,li{overflow-wrap:anywhere}
+td code,p code{word-break:break-all}
+td:first-child{overflow-wrap:break-word}
 th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;border-top:0}
 pre.log{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:0;max-height:60vh;overflow:auto;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
@@ -109,12 +112,25 @@ const TOKEN = "__RB_TOKEN__";
 const T = {
   en: {
     banner: "<strong>Foundation build.</strong> This version translates the integer part of AArch64 code and the Horizon system calls. Floating-point and NEON instructions are not translated yet, so real games will not run. Nothing here has been run on a console.",
-    tabs: {library: "Library", list: "Game list", options: "Options", space: "Space", log: "Log"},
+    tabs: {library: "Library", setup: "Keys & firmware", list: "Game list", options: "Options", space: "Space", log: "Log"},
     groups: {storage: "Space", games: "Games", translation: "Translation", runtime: "Runtime", build: "Build", menu: "Menu"},
     tier: {switch1: "Switch 1", switch2: "Switch 2 · experimental"},
     status: {untested: "untested", translates: "translates", boots: "boots", runs: "runs", fails: "fails"},
     result: {packaged: "packaged", translated: "translated", refused: "refused", failed: "failed"},
-    emptyTitle: "No games yet", emptyBody: "Put one folder per game in <code>%s</code>, each with the extracted ExeFS (an <code>exefs</code> folder with <code>main</code>, <code>rtld</code>, <code>main.npdm</code>...). Then reload.",
+    emptyTitle: "No games yet", emptyBody: "Put your game files (<code>.nsp</code> or <code>.xci</code>, with the update <code>.nsp</code> next to the game) in <code>%s</code>, after putting your keys in the Keys & firmware tab's folder. A folder with an extracted ExeFS (<code>main</code>, <code>rtld</code>, <code>main.npdm</code>...) works too. Then reload.",
+    kindNames: {exefs: "ExeFS folder", nsp: "NSP", xci: "XCI"},
+    codeSize: "code", dataSize: "data", publisher: "by", version: "version", files: "files", needKeys: "Keys needed: open the Keys & firmware tab.",
+    blocked: "This file cannot be built.",
+    setupTitle: "Keys and firmware", setupHelp: "Everything here is yours: nothing is bundled and nothing is downloaded. Keys are only ever read from your disk and never shown or sent anywhere.",
+    keysTitle: "Keys", keysWhere: "Put prod.keys (and title.keys if your games need it) in", keysNone: "No key file found yet.",
+    keysFiles: "Read", keysHeader: "Header key", keysMaster: "Master keys", keysGen: "highest generation", keysKaek: "Key area keys",
+    keysTitleKeks: "Title key keys", keysTitleKeys: "Title keys", keysDerived: "Derived from other keys, not read from your file (checked against the game when used)",
+    yes: "found", no: "missing", gens: "generations",
+    cryptoMissing: "The 'cryptography' package is not installed, so NSP/XCI files cannot be opened. Run: pip install cryptography",
+    fwTitle: "Firmware", fwWhere: "Unzip your firmware dump (.nca files) into", fwNone: "No firmware found yet.", fwFound: "files found",
+    fwVersion: "Version", fwUnknown: "unknown", fwHelp: "Today only the version is read: the games carry their own SDK code.",
+    limitsTitle: "What reading a dump can and cannot do today",
+    limits: ["Checked only against dumps made by this project's own test writer, not against a real console dump.", "Updates: the code comes from the newest update; the update's data patch (BKTR) is not applied, the data comes from the base game.", "NSZ/XCZ (compressed) files must be converted to NSP/XCI first.", "The game's data (RomFS) goes into the package, but the generated program does not read it yet."],
     folder: "folder", titleId: "title id", inList: "in your list", notInList: "not in your list", by: "matched by",
     coverage: "translated", lastBuild: "Last build", never: "not built yet",
     translate: "Translate and package", running: "Working on", checkC: "Compile the C here to check it", allowAny: "Ignore the list and try anyway",
@@ -132,12 +148,25 @@ const T = {
   },
   "pt-BR": {
     banner: "<strong>Versão de fundação.</strong> Esta versão traduz a parte inteira do código AArch64 e as chamadas de sistema do Horizon. Instruções de ponto flutuante e NEON ainda não são traduzidas, então jogos de verdade ainda não rodam. Nada aqui foi executado em um console.",
-    tabs: {library: "Biblioteca", list: "Lista de jogos", options: "Opções", space: "Espaço", log: "Log"},
+    tabs: {library: "Biblioteca", setup: "Keys e firmware", list: "Lista de jogos", options: "Opções", space: "Espaço", log: "Log"},
     groups: {storage: "Espaço", games: "Jogos", translation: "Tradução", runtime: "Execução", build: "Compilação", menu: "Menu"},
     tier: {switch1: "Switch 1", switch2: "Switch 2 · experimental"},
     status: {untested: "não testado", translates: "traduz", boots: "inicia", runs: "roda", fails: "falha"},
     result: {packaged: "empacotado", translated: "traduzido", refused: "recusado", failed: "falhou"},
-    emptyTitle: "Nenhum jogo ainda", emptyBody: "Coloque uma pasta por jogo em <code>%s</code>, cada uma com o ExeFS extraído (uma pasta <code>exefs</code> com <code>main</code>, <code>rtld</code>, <code>main.npdm</code>...). Depois recarregue.",
+    emptyTitle: "Nenhum jogo ainda", emptyBody: "Coloque os arquivos dos seus jogos (<code>.nsp</code> ou <code>.xci</code>, com a atualização <code>.nsp</code> ao lado do jogo) em <code>%s</code>, depois de colocar suas keys na pasta da aba Keys e firmware. Uma pasta com o ExeFS extraído (<code>main</code>, <code>rtld</code>, <code>main.npdm</code>...) também funciona. Depois recarregue.",
+    kindNames: {exefs: "Pasta ExeFS", nsp: "NSP", xci: "XCI"},
+    codeSize: "código", dataSize: "dados", publisher: "de", version: "versão", files: "arquivos", needKeys: "Faltam as keys: abra a aba Keys e firmware.",
+    blocked: "Este arquivo não pode ser compilado.",
+    setupTitle: "Keys e firmware", setupHelp: "Tudo aqui é seu: nada vem junto e nada é baixado. As keys só são lidas do seu disco e nunca são mostradas nem enviadas para lugar nenhum.",
+    keysTitle: "Keys", keysWhere: "Coloque o prod.keys (e o title.keys, se seus jogos precisarem) em", keysNone: "Nenhum arquivo de keys encontrado ainda.",
+    keysFiles: "Lido", keysHeader: "Chave de cabeçalho", keysMaster: "Master keys", keysGen: "maior geração", keysKaek: "Chaves de área de chaves",
+    keysTitleKeks: "Chaves das title keys", keysTitleKeys: "Title keys", keysDerived: "Derivadas de outras chaves, não lidas do seu arquivo (conferidas com o jogo quando usadas)",
+    yes: "encontrada", no: "faltando", gens: "gerações",
+    cryptoMissing: "O pacote 'cryptography' não está instalado, então arquivos NSP/XCI não podem ser abertos. Rode: pip install cryptography",
+    fwTitle: "Firmware", fwWhere: "Descompacte o dump do seu firmware (arquivos .nca) em", fwNone: "Nenhum firmware encontrado ainda.", fwFound: "arquivos encontrados",
+    fwVersion: "Versão", fwUnknown: "desconhecida", fwHelp: "Hoje só a versão é lida: os jogos trazem o próprio código do SDK.",
+    limitsTitle: "O que a leitura de dump faz e não faz hoje",
+    limits: ["Conferido apenas com dumps feitos pelo gerador de testes do próprio projeto, não com um dump real de console.", "Atualizações: o código vem da atualização mais nova; o patch de dados da atualização (BKTR) não é aplicado, os dados vêm do jogo base.", "Arquivos NSZ/XCZ (comprimidos) precisam ser convertidos para NSP/XCI antes.", "Os dados do jogo (RomFS) vão dentro do pacote, mas o programa gerado ainda não os lê."],
     folder: "pasta", titleId: "title id", inList: "na sua lista", notInList: "fora da sua lista", by: "achado por",
     coverage: "traduzido", lastBuild: "Última compilação", never: "ainda não compilado",
     translate: "Traduzir e empacotar", running: "Trabalhando em", checkC: "Compilar o C aqui para conferir", allowAny: "Ignorar a lista e tentar mesmo assim",
@@ -215,7 +244,7 @@ function renderTabs() {
 
 function render() {
   const v = $("view");
-  const fn = {library: viewLibrary, list: viewList, options: viewOptions, space: viewSpace, log: viewLog}[tab];
+  const fn = {library: viewLibrary, setup: viewSetup, list: viewList, options: viewOptions, space: viewSpace, log: viewLog}[tab];
   v.innerHTML = fn();
   renderStrip();
 }
@@ -228,7 +257,7 @@ function renderStrip() {
 }
 
 // ---- library
-function gameTitle(g) { return g.match ? g.match.name : (g.npdm_name || g.folder); }
+function gameTitle(g) { return g.match ? g.match.name : (g.name || g.npdm_name || g.folder); }
 
 function viewLibrary() {
   const lang = L();
@@ -245,6 +274,15 @@ function viewLibrary() {
       const cov = last.coverage != null ? ` · ${last.coverage}% ${esc(lang.coverage)}` : "";
       res = `<div class="res"><span class="pill s-${esc(last.status)}">${esc(lang.result[last.status] || last.status)}</span>${esc(cov)}<div style="margin-top:6px">${esc(last.message)}</div></div>`;
     }
+    const dump = g.kind !== "exefs";
+    const blocked = dump && !g.title_id;
+    const facts = [lang.kindNames[g.kind] || g.kind];
+    if (g.publisher) facts.push(lang.publisher + " " + g.publisher);
+    if (g.version) facts.push(lang.version + " " + g.version);
+    if (g.exefs_bytes) facts.push(lang.codeSize + " " + bytes(g.exefs_bytes));
+    if (g.romfs_bytes) facts.push(lang.dataSize + " " + bytes(g.romfs_bytes));
+    const notes = (g.notes || []).map((n) => `<div class="muted small">${esc(n)}</div>`).join("");
+    const keysHint = g.needs_keys ? `<div class="small" style="color:var(--amber)">${esc(lang.needKeys)}</div>` : "";
     const where = g.match
       ? `${esc(lang.inList)} (${esc(lang.by)} ${esc(g.match.how === "title_id" ? lang.titleId : lang.name.toLowerCase())})`
       : esc(lang.notInList);
@@ -252,15 +290,48 @@ function viewLibrary() {
       <div class="row"><h3 class="grow">${esc(gameTitle(g))}</h3>
         <span class="pill t-${esc(tier)}">${esc(lang.tier[tier] || tier)}</span>
         ${st ? `<span class="pill s-${esc(st)}">${esc(lang.status[st] || st)}</span>` : ""}</div>
-      <p class="muted small" style="margin:6px 0 0">${esc(lang.folder)}: Games/${esc(g.folder)}${g.title_id ? " · " + esc(lang.titleId) + " " + esc(g.title_id) : ""} · ${where}${g.error ? ` · <span style="color:var(--red)">${esc(g.error)}</span>` : ""}</p>
+      <p class="muted small" style="margin:6px 0 0">${esc(facts.join(" · "))}</p>
+      <p class="muted small" style="margin:2px 0 0">${esc(lang.folder)}: Games/${esc(g.folder)}${g.title_id ? " · " + esc(lang.titleId) + " " + esc(g.title_id) : ""} · ${where}${g.error ? ` · <span style="color:var(--red)">${esc(g.error)}</span>` : ""}</p>
+      ${notes}${keysHint}
       ${res}
       <div class="row" style="margin-top:12px">
         <label class="chk"><input type="checkbox" data-pg="${esc(g.id)}" data-k="check_c" ${pg.check_c ? "checked" : ""}> ${esc(lang.checkC)}</label>
         <label class="chk"><input type="checkbox" data-pg="${esc(g.id)}" data-k="allow_unlisted" ${pg.allow_unlisted ? "checked" : ""}> ${esc(lang.allowAny)}</label>
         <span class="grow"></span>
-        <button class="btn" data-action="build" data-id="${esc(g.id)}" ${job.running ? "disabled" : ""}>${esc(lang.translate)}</button>
+        <button class="btn" data-action="build" data-id="${esc(g.id)}" ${job.running || blocked ? "disabled" : ""} ${blocked ? `title="${esc(lang.blocked)}"` : ""}>${esc(lang.translate)}</button>
       </div></article>`;
   }).join("");
+}
+
+// ---- keys and firmware
+function viewSetup() {
+  const lang = L();
+  const k = S.keys, f = S.firmware;
+  const ok = (b) => `<span class="pill ${b ? "s-packaged" : "s-failed"}">${esc(b ? lang.yes : lang.no)}</span>`;
+  let keys;
+  if (!S.crypto_ok) keys = `<p style="color:var(--amber)">${esc(lang.cryptoMissing)}</p>`;
+  else keys = "";
+  if (!k.files.length) {
+    keys += `<p>${esc(lang.keysNone)}</p>`;
+  } else {
+    const kaek = Object.entries(k.key_area_keys).map(([n, g]) => `${esc(n)}: ${g.length}`).join(" · ");
+    keys += `<table><tbody>
+      <tr><td>${esc(lang.keysFiles)}</td><td>${k.files.map((x) => `<code>${esc(x)}</code>`).join(" ")}</td></tr>
+      <tr><td>${esc(lang.keysHeader)}</td><td>${ok(k.header_key)}</td></tr>
+      <tr><td>${esc(lang.keysMaster)}</td><td>${esc(k.master_keys.length)} (${esc(lang.keysGen)} ${esc(k.highest_generation)})</td></tr>
+      <tr><td>${esc(lang.keysKaek)}</td><td>${kaek} ${esc(lang.gens)}</td></tr>
+      <tr><td>${esc(lang.keysTitleKeks)}</td><td>${esc(k.titlekeks.length)}</td></tr>
+      <tr><td>${esc(lang.keysTitleKeys)}</td><td>${esc(k.title_keys)}</td></tr></tbody></table>`;
+    if (k.derived.length) keys += `<p class="muted small">${esc(lang.keysDerived)}: ${k.derived.map((x) => `<code>${esc(x)}</code>`).join(" ")}</p>`;
+  }
+  let fw = f.present
+    ? `<table><tbody><tr><td>${esc(lang.fwFound)}</td><td>${esc(f.nca_files)}</td></tr><tr><td>${esc(lang.fwVersion)}</td><td>${esc(f.display || f.version || lang.fwUnknown)}</td></tr></tbody></table>`
+    : `<p>${esc(lang.fwNone)}</p>`;
+  if (f.notes.length) fw += `<ul class="muted small">${f.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`;
+  return `<h2>${esc(lang.setupTitle)}</h2><p class="muted small">${esc(lang.setupHelp)}</p>
+    <div class="card"><h2>${esc(lang.keysTitle)}</h2><p class="muted small">${esc(lang.keysWhere)} <code>${esc(S.root)}/Keys</code></p>${keys}</div>
+    <div class="card"><h2>${esc(lang.fwTitle)}</h2><p class="muted small">${esc(lang.fwWhere)} <code>${esc(S.root)}/Firmware</code>. ${esc(lang.fwHelp)}</p>${fw}</div>
+    <div class="card"><h2>${esc(lang.limitsTitle)}</h2><ul class="muted small">${lang.limits.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>`;
 }
 
 // ---- game list

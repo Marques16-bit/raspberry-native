@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import catalog as cat
-from . import pkgtool
+from . import crypto, pkgtool
 from .settings import SettingsError
 from .version import ABI, VERSION
 from .workspace import Workspace
@@ -61,6 +61,8 @@ class App:
             "catalog": [x.to_dict() for x in ws.catalog().games],
             "settings": s.visible(s["language"]), "settings_notes": s.notes,
             "storage": ws.storage_info(),
+            "keys": ws.keys().describe(), "firmware": ws.firmware().to_dict(),
+            "crypto_ok": crypto.available(),
             "toolchain_missing": pkgtool.missing_toolchain_parts(),
             "tiers": list(cat.TIERS), "statuses": list(cat.STATUSES),
         }

@@ -31,14 +31,20 @@ before it starts the package step, and stops after translating if any is missing
 |---|---|
 | `ps4/env.sh` | the compiler flags: target `x86_64-pc-freebsd12-elf`, `-DRB_PS4`, `-DRB_SEG_BITS=24` (16 MiB guest memory windows), the SDK paths |
 | `ps4/build-elf.sh <project> <out.elf>` | compiles the generated C and the runtime, links with the orbis SDK |
-| `ps4/package.sh <project> <elf> <out> <title> <title-id> <content-id>` | signs the eboot, copies the OpenOrbis `piglet` modules, writes `param.sfo`, puts the game's segments under `assets/rb/`, builds the `.gp4` and the `.pkg` |
+| `ps4/package.sh <project> <elf> <out> <title> <title-id> <content-id> [icon]` | signs the eboot, copies the OpenOrbis `piglet` modules, writes `param.sfo`, puts the game's segments **and its RomFS** (`romfs.bin`) under `assets/rb/` (hard-linked when possible, so a multi-GB RomFS is not copied again), builds the `.gp4` and the `.pkg` |
+
+For a game that comes as `.nsp` / `.xci`, `raspberry-native` first extracts the RomFS into the project folder (`data/romfs.bin`),
+passes the game's own icon (converted to 512×512 PNG when Pillow is installed) as `icon0.png`, and deletes the extracted
+copy again when the package is done, so a multi-GB game does not stay on the disk twice. While packaging it needs room for
+the extracted copy and for the package, which is what the space rule counts. A package that holds a RomFS larger than
+4 GB has never been tried with this toolchain; if `PkgTool.Core` refuses it, the message is in the log.
 
 The package ends up in `RaspBerry/data/pkg/`. Its title id is `RASP` plus five digits derived from the game (a homebrew id,
 not a Sony one; two games collide with a chance of 1 in 100 000) and its content id is `IV0000-<title id>_00-RASPBERRYNATIVE0`.
 
 ## What the program does on the PS4
 
-`runtime/host_posix.c` with `-DRB_PS4` reads the game's segments from `/app0/assets/rb`, boots the translated entry point
+`runtime/host_posix.c` with `-DRB_PS4` reads the game's code segments from `/app0/assets/rb` (the RomFS sits next to them and is not read yet), boots the translated entry point
 and writes everything the game prints (`svcOutputDebugString`) and every runtime message to
 `/data/RaspBerry/logs/last-run.log`. There is no window, no graphics and no input: the process runs, logs and ends. That
 is all a foundation build can do.

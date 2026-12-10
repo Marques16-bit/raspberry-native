@@ -21,7 +21,8 @@ ST="$PROJ/stage-pkg"; rm -rf "$ST"; mkdir -p "$ST/sce_sys/about" "$ST/sce_module
 rm -f "$ST/x.oelf"
 cp "$OO_TOOLCHAIN/samples/piglet/sce_sys/about/right.sprx" "$ST/sce_sys/about/"
 cp "$OO_TOOLCHAIN/samples/piglet/sce_module/libc.prx" "$OO_TOOLCHAIN/samples/piglet/sce_module/libSceFios2.prx" "$ST/sce_module/"
-cp "$PROJ"/data/*.bin "$ST/assets/rb/"
+# the game's data can be several GB: link it (same disk) instead of copying it, and copy only when linking is not possible
+for f in "$PROJ"/data/*.bin; do ln "$f" "$ST/assets/rb/" 2>/dev/null || cp "$f" "$ST/assets/rb/"; done
 FILES="eboot.bin sce_sys/param.sfo sce_sys/about/right.sprx sce_module/libc.prx sce_module/libSceFios2.prx"
 [ -f "$ST/sce_sys/icon0.png" ] && FILES="$FILES sce_sys/icon0.png"
 for f in "$ST"/assets/rb/*.bin; do FILES="$FILES assets/rb/$(basename "$f")"; done
