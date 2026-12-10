@@ -1,7 +1,8 @@
 name: Tests
 
 # Runs the whole test suite on GitHub: the translator against the recorded results of a real CPU JIT, the
-# synthetic program end to end (translated, compiled with gcc and clang, run), the workspace rules and the menu server.
+# synthetic program end to end (translated, compiled with gcc and clang, run), the keys / NSP / XCI / NCA reading on
+# synthetic dumps, the workspace rules and the menu server.
 # Needs nothing from outside the repository. A push made by "Apply update zip" does not start it (GitHub does not
 # run workflows for pushes made with the workflow's own token): start it by hand from the Actions tab.
 
@@ -27,6 +28,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
+      - name: Python packages (reading NSP/XCI needs cryptography; Pillow makes the package icon)
+        run: pip install cryptography pillow
 
       - name: C compilers
         run: |
