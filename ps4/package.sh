@@ -16,7 +16,8 @@ pkgtool() {
 export DOTNET_ROLL_FORWARD=LatestMajor DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 CLR_OPENSSL_VERSION_OVERRIDE=1.1
 export OO_PS4_TOOLCHAIN="$PS4_SDK"
 ST="$PROJ/stage-pkg"; rm -rf "$ST"; mkdir -p "$ST/sce_sys/about" "$ST/sce_module" "$ST/assets/rb" "$OUT"
-[ -n "$ICON" ] && [ -f "$ICON" ] && cp "$ICON" "$ST/sce_sys/icon0.png"
+# every package of the previous project had an icon0.png; a game without an icon of its own gets the berry
+if [ -n "$ICON" ] && [ -f "$ICON" ]; then cp "$ICON" "$ST/sce_sys/icon0.png"; else cp "$HERE/icon0-default.png" "$ST/sce_sys/icon0.png"; fi
 "$BIN/create-fself" -in="$ELF" -out="$ST/x.oelf" --eboot "$ST/eboot.bin" --paid 0x3800000000000011 >/dev/null
 rm -f "$ST/x.oelf"
 cp "$OO_TOOLCHAIN/samples/piglet/sce_sys/about/right.sprx" "$ST/sce_sys/about/"

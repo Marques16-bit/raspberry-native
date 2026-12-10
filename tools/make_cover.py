@@ -115,7 +115,20 @@ def make_mark(path: Path):
     path.write_text("\n".join(out), encoding="utf-8")
 
 
+def make_icon(path: Path):
+    """The package icon used when a game has none of its own: 512x512, the berry on the cover's dark background."""
+    S = 512
+    img = Image.new("RGB", (S, S), (22, 14, 30))
+    d = ImageDraw.Draw(img)
+    for i in range(S):                                   # a soft vertical gradient
+        d.line([(0, i), (S, i)], fill=lerp((34, 20, 44), (14, 9, 20), i / S))
+    draw_berry(img, S / 2, S * 0.56, 21.0)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(path, optimize=True)
+
+
 if __name__ == "__main__":
     make_cover(ROOT / "assets" / "cover.png")
     make_mark(ROOT / "raspberry" / "ui" / "mark.svg")
-    print("wrote assets/cover.png and raspberry/ui/mark.svg")
+    make_icon(ROOT / "ps4" / "icon0-default.png")
+    print("wrote assets/cover.png, raspberry/ui/mark.svg and ps4/icon0-default.png")

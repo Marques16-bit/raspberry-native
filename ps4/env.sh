@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Source this file: the PS4 build settings. Nothing here has been run on a console; docs/PS4.md.
 # The flags are those of the toolchain that built and packaged the previous project (NX on Orbis) for a
-# PS4 Pro, minus everything C++ (the translated game is plain C).
+# PS4 Pro, minus the C++ of the game itself (the translated game is plain C; only the link still needs the SDK's libc++,
+# because orbis-compat is C++: see build-elf.sh).
 #   RB_SDK_DIR   where ps4/fetch-sdk.sh put the SDK and the OpenOrbis tools (default: ps4/sdk-dl)
 _rb_here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export RB_SDK_DIR="${RB_SDK_DIR:-$_rb_here/sdk-dl}"

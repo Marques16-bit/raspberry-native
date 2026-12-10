@@ -31,9 +31,12 @@ are marked "derived" in the menu). If a real dump fails, `python3 -m raspberry i
 ## Written, never run
 
 * **PS4 build** (`ps4/`): compile the generated C for the PS4 with clang, link with the orbis SDK, make the ELF,
-  sign it and build the `.pkg`. It reuses the recipe of the previous project, but this chain has not been executed
-  here, not even in CI. `.github/workflows/ps4.yml` builds a **self-test package** from the synthetic program so that
-  the chain can be tried without any game.
+  sign it and build the `.pkg`. It reuses the recipe of the previous project. `.github/workflows/ps4.yml` builds a
+  **self-test package** from the synthetic program so that the chain can be tried without any game. It has been
+  started once on GitHub (by the maintainer): the SDK download, the translation and the compilation of the C for the
+  PS4 went through, and the **link failed** because the SDK's `libc++` was missing from the link line (orbis-compat
+  is C++). That is fixed in 0.2.1 by copying the SDK's own link line, and the workflow has not been run again since.
+  Nothing after the link (signing, `.pkg`) has run anywhere yet.
 * **Anything on a console**: whether the package installs, starts, maps 16 MiB windows, writes
   `/data/RaspBerry/logs/last-run.log`.
 
