@@ -35,8 +35,10 @@ are marked "derived" in the menu). If a real dump fails, `python3 -m raspberry i
   **self-test package** from the synthetic program so that the chain can be tried without any game. It has been
   started once on GitHub (by the maintainer): the SDK download, the translation and the compilation of the C for the
   PS4 went through, and the **link failed** because the SDK's `libc++` was missing from the link line (orbis-compat
-  is C++). That is fixed in 0.2.1 by copying the SDK's own link line, and the workflow has not been run again since.
-  Nothing after the link (signing, `.pkg`) has run anywhere yet.
+  is C++). That is fixed in 0.2.1 by copying the SDK's own link line. The second run got through the link, the signing
+  and the project file, and died in PkgTool: the SDK's `create-gp4` writes a fixed folder list and does not know
+  `assets/rb`. Fixed in 0.2.2: `ps4/make_gp4.py` writes the project file itself. The workflow has not been run again
+  since; nothing after `pkg_build` has run anywhere yet.
 * **Anything on a console**: whether the package installs, starts, maps 16 MiB windows, writes
   `/data/RaspBerry/logs/last-run.log`.
 

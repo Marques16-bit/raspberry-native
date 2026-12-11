@@ -35,7 +35,15 @@ for f in "$ST"/assets/rb/*.bin; do FILES="$FILES assets/rb/$(basename "$f")"; do
     s APP_TYPE Integer 4 1;  s APP_VER Utf8 8 "01.00";  s ATTRIBUTE Integer 4 0;  s CATEGORY Utf8 4 gd
     s SYSTEM_VER Integer 4 0;  s CONTENT_ID Utf8 48 "$CID";  s DOWNLOAD_DATA_SIZE Integer 4 0
     s TITLE Utf8 128 "$TITLE";  s TITLE_ID Utf8 12 "$TID";  s VERSION Utf8 8 "01.00"
-    "$BIN/create-gp4" -out pkg.gp4 --content-id="$CID" --files "$FILES" >/dev/null
-    pkgtool pkg_build pkg.gp4 "$(cd "$OUT" && pwd)" >/dev/null
+    # the project file is written by make_gp4.py, not by the SDK's create-gp4: that one writes a fixed <rootdir> (sce_sys,
+    # sce_module and five folders under assets) and PkgTool dies on a file in any other folder ("Sequence contains no
+    # elements" in PfsProperties.FindDir: that is what assets/rb did). make_gp4.py lists every folder of every file and
+    # checks the project before PkgTool reads it
+    python3 "$HERE/make_gp4.py" --out pkg.gp4 --content-id "$CID" $FILES
+    if ! pkgtool pkg_build pkg.gp4 "$(cd "$OUT" && pwd)"; then
+        echo "---- pkg_build failed; the project it was given:" >&2; cat pkg.gp4 >&2
+        echo "---- and the folder:" >&2; find . -type f -printf '%s %p\n' | sort -k2 >&2
+        exit 1
+    fi
 )
 ls -la "$OUT"
