@@ -109,7 +109,7 @@ def cmd_coverage(args) -> int:
 def cmd_build(args) -> int:
     ws = _ws(args)
     r = ws.build(args.game, log=print, check_c=args.check_c,
-                 allow_unlisted=args.allow_unlisted, make_pkg=not args.no_pkg)
+                 allow_unlisted=args.allow_unlisted, make_pkg=not args.no_pkg, title=args.title, kind=args.kind)
     print(f"\n{r.status}: {r.message}")
     return 0 if r.status in ("translated", "packaged") else 1
 
@@ -165,6 +165,8 @@ def main(argv=None) -> int:
     p.add_argument("--check-c", action="store_true", help="also compile the generated C on this computer")
     p.add_argument("--allow-unlisted", action="store_true", help="accept a game that is not in your list")
     p.add_argument("--no-pkg", action="store_true", help="stop after the C project")
+    p.add_argument("--title", help="the name the PS4 shows under the tile (default: the game's own name; RaspBerry for the self-test)")
+    p.add_argument("--kind", choices=("game", "selftest"), help="what the app on the PS4 says it is (default: game; the self-test program is called selftest)")
     p.set_defaults(fn=cmd_build)
     p = sub.add_parser("settings", help="show or change an option")
     p.add_argument("key", nargs="?")

@@ -3,12 +3,13 @@
  * host_posix.c - the platform file of the runtime, on POSIX calls.
  *
  * PC (Linux), the way the tests run translated code:   game_host <data-dir>
- * PS4 (-DRB_PS4, built by ps4/build-elf.sh): the package's files are under /app0/assets/rb, and the
- * output is also written to /data/RaspBerry/logs/last-run.log. The PS4 build has never been run on a
- * console; see docs/PS4.md for what is known and what is not.
+ * PS4 (-DRB_PS4, built by ps4/build-elf.sh): this file has no main(). The app (runtime/app/rb_app.c) owns the program's
+ * life, shows the menu and calls rb_host_run() when the player asks; the program's files are under /app0/assets/rb and
+ * its text goes to the app's log through rb_write_sink. See docs/PS4.md for what has and has not run on a console.
  */
 #define _GNU_SOURCE
 #include "rb_runtime.h"
+#include "rb_host.h"
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,11 +21,7 @@
 #define MAP_NORESERVE 0 /* FreeBSD and the PS4 libc: anonymous memory is committed as it is touched, or not at all */
 #endif
 
-#ifdef RB_PS4
-#define RB_DATA_DIR "/app0/assets/rb"
-#define RB_LOG_FILE "/data/RaspBerry/logs/last-run.log"
-static FILE *log_file;
-#endif
+void (*rb_write_sink)(const char *s, size_t n);
 
 u8 *rb_plat_alloc(u64 size) {
     void *p = mmap(0, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
@@ -49,9 +46,7 @@ long rb_plat_read_file(const char *dir, const char *name, u8 *dst, u64 max) {
 void rb_plat_write(const char *s, u64 n) {
     fwrite(s, 1, (size_t)n, stdout);
     fflush(stdout);
-#ifdef RB_PS4
-    if (log_file) { fwrite(s, 1, (size_t)n, log_file); fflush(log_file); }
-#endif
+    if (rb_write_sink) rb_write_sink(s, (size_t)n);
 }
 
 u64 rb_plat_ticks(void) {
@@ -67,22 +62,22 @@ static void on_fault(RbCpu *c, u64 addr, u32 size, int is_write) {
 
 static u64 cntvct(RbCpu *c) { (void)c; return rb_plat_ticks(); }
 
-int main(int argc, char **argv) {
-    const char *dir;
-#ifdef RB_PS4
-    (void)argc; (void)argv;
-    dir = RB_DATA_DIR;
-    log_file = fopen(RB_LOG_FILE, "w");
-#else
-    if (argc < 2) {
-        fprintf(stderr, "usage: %s <data-dir>\n", argv[0]);
-        return 64;
-    }
-    dir = argv[1];
-#endif
+int rb_host_run(const char *dir) {
     static const RbHost host = { on_fault, cntvct };
     RbCpu *c = (RbCpu *)calloc(1, sizeof(RbCpu));
     if (!c) return 70;
     c->host = &host;
-    return rb_boot(c, dir);
+    int status = rb_boot(c, dir);
+    free(c);
+    return status;
 }
+
+#ifndef RB_PS4
+int main(int argc, char **argv) {
+    if (argc < 2) {
+        fprintf(stderr, "usage: %s <data-dir>\n", argv[0]);
+        return 64;
+    }
+    return rb_host_run(argv[1]);
+}
+#endif

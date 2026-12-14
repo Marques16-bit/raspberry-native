@@ -38,9 +38,11 @@ class Ps4Scripts(unittest.TestCase):
         self.bin.mkdir()
         stub(self.bin / "clang", self.log, "clang")
         self.proj = self.t / "proj"
-        for d in ("gen", "runtime", "data"):
+        for d in ("gen", "runtime/app", "data"):
             (self.proj / d).mkdir(parents=True)
-        for f in ("gen/f0.c", "runtime/rb_runtime.c", "runtime/rb_svc.c", "runtime/host_posix.c"):
+        self.app_files = ("rb_app.c", "rb_ui.c", "rb_gfx.c", "rb_music.c", "rb_font_data.c")
+        for f in ("gen/f0.c", "runtime/rb_runtime.c", "runtime/rb_svc.c", "runtime/host_posix.c",
+                  *("runtime/app/" + n for n in self.app_files)):
             (self.proj / f).write_text("")
         self.env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", RB_SDK_DIR=str(self.sdk))
 
@@ -81,13 +83,35 @@ class Ps4Scripts(unittest.TestCase):
     def test_every_source_file_is_compiled_for_the_ps4(self):
         self.run_elf()
         compiles = [c for c in self.calls("clang") if " -c " in c]
-        self.assertEqual(len(compiles), 4)
+        self.assertEqual(len(compiles), 4 + len(self.app_files))
         for c in compiles:
             self.assertIn("--target=x86_64-pc-freebsd12-elf", c)
             self.assertIn("-DRB_PS4", c)
+            self.assertIn("-I runtime/app", c)          # rb_app.c includes rb_ui.h, rb_gfx.h, ... by their plain names
+        for n in self.app_files:                        # the app is part of every package, not an extra
+            self.assertTrue(any(f"runtime/app/{n} " in c for c in compiles), n)
+
+    def test_the_system_libraries_of_the_app_are_linked_when_the_sdk_has_them(self):
+        lib = self.sdk / "orbis-sdk-v1" / "sdk" / "lib"
+        for n in ("SceVideoOut", "SceAudioOut", "ScePad", "SceUserService", "SceSystemService"):
+            (lib / f"lib{n}.so").write_text("")
+        r = self.run_elf()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("warning", r.stderr)
+        link = [c for c in self.calls("clang") if " -o " + str(self.t / "out.elf") in c][0]
+        for n in ("SceVideoOut", "SceAudioOut", "ScePad", "SceUserService", "SceSystemService"):
+            self.assertIn(f"-l{n}", link)
+        self.assertLess(link.index("-lScePad"), link.index("-lc -lkernel"))      # before libc, as every library
+
+    def test_a_missing_system_library_is_said_and_not_linked(self):
+        r = self.run_elf()                              # the stand-in SDK has none of them
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("libSceVideoOut", r.stderr)
+        link = [c for c in self.calls("clang") if " -o " + str(self.t / "out.elf") in c][0]
+        self.assertNotIn("-lSceVideoOut", link)
 
     # ---- packaging
-    def run_pkg(self, icon=None, pkgtool_extra='case "$1" in sfo_new) : > "$2";; esac'):
+    def run_pkg(self, icon=None, pic1=None, kind=None, title="Some Game", pkgtool_extra='case "$1" in sfo_new) : > "$2";; esac'):
         b = self.sdk / "orbis-sdk-v1" / "sdk" / "bin" / "linux"
         stub(b / "create-fself", self.log, "create-fself", 'while [ $# -gt 0 ]; do [ "$1" = --eboot ] && : > "$2"; shift; done; exit 0')
         stub(b / "create-gp4", self.log, "create-gp4", 'echo "the downloaded create-gp4 must not be used" >&2; exit 1')
@@ -102,10 +126,14 @@ class Ps4Scripts(unittest.TestCase):
         elf = self.t / "a.elf"
         elf.write_text("elf")
         out = self.t / "out"
-        args = ["bash", str(PS4 / "package.sh"), str(self.proj), str(elf), str(out), "Some Game", "RASP00007",
+        args = ["bash", str(PS4 / "package.sh"), str(self.proj), str(elf), str(out), title, "RASP00007",
                 "IV0000-RASP00007_00-RASPBERRYNATIVE0"]
-        if icon:
-            args.append(str(icon))
+        if icon or pic1 or kind:
+            args.append(str(icon or ""))
+        if pic1 or kind:
+            args.append(str(pic1 or ""))
+        if kind:
+            args.append(kind)
         r = subprocess.run(args, env=self.env, capture_output=True, text=True)
         return r, self.proj / "stage-pkg"
 
@@ -118,11 +146,13 @@ class Ps4Scripts(unittest.TestCase):
         r, st = self.run_pkg()
         self.assertEqual(r.returncode, 0, r.stderr)
         files = self.gp4_files()
-        for f in ("eboot.bin", "sce_sys/param.sfo", "sce_sys/icon0.png", "sce_sys/about/right.sprx", "sce_module/libc.prx",
-                  "sce_module/libSceFios2.prx", "assets/rb/main.text.bin", "assets/rb/romfs.bin"):
+        for f in ("eboot.bin", "sce_sys/param.sfo", "sce_sys/icon0.png", "sce_sys/pic1.png", "sce_sys/about/right.sprx",
+                  "sce_module/libc.prx", "sce_module/libSceFios2.prx", "assets/rb/app.txt", "assets/rb/main.text.bin",
+                  "assets/rb/romfs.bin"):
             self.assertIn(f, files)
         # no icon was given: the default one went in
         self.assertEqual((st / "sce_sys" / "icon0.png").read_bytes(), (PS4 / "icon0-default.png").read_bytes())
+        self.assertEqual((st / "sce_sys" / "pic1.png").read_bytes(), (PS4 / "pic1-default.png").read_bytes())
 
     def test_the_games_own_icon_wins_over_the_default(self):
         icon = self.t / "mine.png"
@@ -130,6 +160,40 @@ class Ps4Scripts(unittest.TestCase):
         r, st = self.run_pkg(icon)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((st / "sce_sys" / "icon0.png").read_bytes(), b"\x89PNG-mine")
+
+    def test_the_second_picture_is_the_one_given_or_the_default(self):
+        pic = self.t / "bg.png"
+        pic.write_bytes(b"\x89PNG-bg")
+        r, st = self.run_pkg(icon=self.t / "none.png", pic1=pic)       # an icon that does not exist: the default tile
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((st / "sce_sys" / "pic1.png").read_bytes(), b"\x89PNG-bg")
+        self.assertEqual((st / "sce_sys" / "icon0.png").read_bytes(), (PS4 / "icon0-default.png").read_bytes())
+
+    def test_app_txt_tells_the_app_what_it_is(self):
+        r, st = self.run_pkg(kind="selftest", title="Rasp\nBerry")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = dict(l.split("=", 1) for l in (st / "assets" / "rb" / "app.txt").read_text().splitlines())
+        self.assertEqual(got["title"], "Rasp Berry")          # one line: the app reads it line by line
+        self.assertEqual(got["title_id"], "RASP00007")
+        self.assertEqual(got["kind"], "selftest")
+        from raspberry.version import VERSION
+        self.assertEqual(got["version"], VERSION)
+
+    def test_app_txt_says_game_when_nothing_else_was_asked(self):
+        r, st = self.run_pkg()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("kind=game", (st / "assets" / "rb" / "app.txt").read_text())
+
+    def test_app_txt_is_not_taken_for_game_data(self):
+        r, st = self.run_pkg()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(sorted(p.name for p in (st / "assets" / "rb").glob("*.bin")), ["main.text.bin", "romfs.bin"])
+
+    def test_default_pictures_have_the_sizes_the_ps4_wants(self):
+        for name, size in (("icon0-default.png", (512, 512)), ("pic1-default.png", (1920, 1080))):
+            data = (PS4 / name).read_bytes()
+            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual((int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")), size, name)
 
     def test_the_data_is_linked_not_copied_so_a_big_romfs_is_not_written_twice(self):
         r, st = self.run_pkg()

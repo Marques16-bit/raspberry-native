@@ -23,8 +23,12 @@ raspberry/            the tool (Python; `cryptography` to open NSP/XCI, `pillow`
   web.py, ui/         the menu: a local server and one page
   selftest.py         the golden-vector check (builds a C harness and compares)
 runtime/              the C runtime the generated code links with (copied into each project)
+  host_posix.c        loads the segments and runs the program: main() on a PC, rb_host_run() for the PS4 app
+  app/                the PS4 app: rb_app.c (console calls, threads, files), rb_ui.c (pages, input, settings), rb_gfx.c
+                      (software drawing), rb_music.c (the synthesised music), rb_font_data.c (generated); rb_sim.c is the
+                      PC simulator used by the tests and is not copied into projects
 ps4/                  PS4 build: SDK fetch, ELF, package (never run on a console)
-tools/                vector generator, the Dynarmic oracle driver, mutation check, cover
+tools/                vector generator, the Dynarmic oracle driver, mutation check, cover and package pictures, font baker
 tests/                unit tests, synthetic programs, a synthetic dump writer (nxwrite.py), a small AArch64 assembler, committed golden vectors
 RaspBerry/            the user's folder (templates here)
 ```
@@ -41,6 +45,14 @@ decryption starts at the byte asked for.
 
 Keys are verified by their effect, not by their name: a key is accepted when the decrypted section looks like what it should
 (the PFS0 magic, or a RomFS header of the right size); a wrong key gives a clear message instead of garbage.
+
+## The PS4 app
+
+`rb_ui.c` knows nothing about the console: it takes a description of the world (`RbInfo`) and the pad's buttons, draws into a
+canvas and hands back events (play a sound, run the program, save the settings). `rb_app.c` is the only file that calls the
+console and is only compiled for it. That split is what lets the screens and the music be played and checked on a PC.
+See [PS4.md](PS4.md) for what the app does and for the files it writes. What is planned after it (Switch 1 and Switch 2 areas,
+graphic packs) is in [ROADMAP.md](ROADMAP.md) and [GRAPHIC-PACKS.md](GRAPHIC-PACKS.md); none of that exists yet.
 
 ## Translation model
 

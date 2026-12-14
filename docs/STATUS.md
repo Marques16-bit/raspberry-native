@@ -18,6 +18,9 @@ written but nothing has executed it; nothing in this project has been run on a c
 | Workspace, game list, space rules, settings | `RaspBerry/` folder (Keys, Firmware, Games, data/pkg, ...), eligibility rules, 5 GB reserve / maximum mode (the game's data counted twice while packaging), eviction of only recorded packages | unit tests |
 | Menu (`raspberry/web.py`, `raspberry/ui/`) | Local page: library (games from `.nsp` / `.xci` too), keys and firmware, game list, options, space, log; English and Portuguese | server tests; opened in Chromium (light, dark, phone width) |
 
+| PS4 app, on a PC (`runtime/app/`) | The menu's five pages in Portuguese and English, the controller logic, the settings file, the drawing of text and shapes, the synthesised music | `runtime/app/rb_sim.c` plays a scripted session with no console: 8 screens saved as pictures (looked at by eye, checked for size, not being blank, differing between pages and languages, and being identical on a second run), the music as a WAV (checked for level, clipping, offset and silence; **nobody has listened to it through a console's speakers**), and C tests with memory checkers over every page. A frame costs about 4 ms on the development PC |
+| Package pictures and title (`ps4/package.sh`, `raspberry/pkgtool.py`) | `icon0.png` (tile) and `pic1.png` (picture behind the app on the home screen), `assets/rb/app.txt`, and a title that is never "Application" | shell tests against stand-ins for the packaging tools, and unit tests |
+
 The only end-to-end run is a **synthetic program** written for the tests: an NSO built by the test suite, translated,
 compiled for the PC and run; it prints a number the test knows in advance. No real game has gone through this.
 
@@ -39,8 +42,14 @@ are marked "derived" in the menu). If a real dump fails, `python3 -m raspberry i
   and the project file, and died in PkgTool: the SDK's `create-gp4` writes a fixed folder list and does not know
   `assets/rb`. Fixed in 0.2.2: `ps4/make_gp4.py` writes the project file itself. The workflow has not been run again
   since; nothing after `pkg_build` has run anywhere yet.
-* **Anything on a console**: whether the package installs, starts, maps 16 MiB windows, writes
-  `/data/RaspBerry/logs/last-run.log`.
+* **The PS4 app** (`runtime/app/rb_app.c`): the part that calls the console (screen, controller, sound, threads, files).
+  It uses the same calls, in the same order, as the previous project that ran on a PS4 Pro, and it type-checks against the
+  OpenOrbis headers; it has not been linked or run. The first self-test package did not open on the console; the likely
+  reason (it returned from `main()`, which ends in an `exit` the kernel refuses) is taken from reading the SDK's own
+  example, not from a log, and the new app never returns. If the new one does not open either, `/data/RaspBerry/logs/boot.log`
+  and `boot.stage` are the first things to read.
+* **Anything on a console**: whether the package installs, shows the right name and pictures, starts, maps 16 MiB windows,
+  runs the app at a steady frame rate, plays the music, and writes `/data/RaspBerry/logs/boot.log`.
 
 ## Not translated / not implemented yet
 
@@ -61,6 +70,12 @@ are marked "derived" in the menu). If a real dump fails, `python3 -m raspberry i
 * **Switch 2**: a tier in the menu and the game list. Switch 2 code is AArch64 like Switch 1, but nothing about its
   system interfaces or graphics is handled, and nothing was verified. The test title *SpongeBob SquarePants: Titans of
   the Tide* is in the default list as `untested`.
+
+## Planned, not started
+
+The Switch 1 / Switch 2 areas, the 720p lock for Switch 2, graphic packs (shader removal, resolution scaling) and a native
+graphics path are described in [ROADMAP.md](ROADMAP.md) and [GRAPHIC-PACKS.md](GRAPHIC-PACKS.md). Nothing in them is
+implemented; the code in the notes was never compiled.
 
 ## What would make a first real game run
 

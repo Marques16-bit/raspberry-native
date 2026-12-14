@@ -50,6 +50,16 @@ foi testada num console**. O menu tem português e inglês.
   together with the game's segments and its RomFS as data files, and the game's own icon. This step needs a Linux
   computer with `clang`; see [docs/PS4.md](docs/PS4.md).
 
+## On the PS4
+
+The package opens as **RaspBerry**: its own tile in the PS4 menu (the berry) and its own picture behind it on the home
+screen. Inside there is a menu drawn at 1920×1080 with its own **music** (made by the program, nothing recorded) and menu
+sounds, five pages (the program, settings, system, log, about) and a controller map: the D-pad or left stick moves,
+✕ selects or runs, ○ goes back, □ turns the music on and off, L1 / R1 switch pages. Settings (music, volume, menu sounds,
+animated bubbles, language: Portuguese or English) are kept in `/data/RaspBerry/`. The app writes a small log of what
+it did to `/data/RaspBerry/logs/boot.log`, so a start that fails can be read afterwards. A package made from a game shows
+the **game's own name and icon**; the self-test package made on GitHub is called RaspBerry.
+
 ## The RaspBerry folder
 
 ```

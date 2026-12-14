@@ -30,6 +30,24 @@ def content_id(title_id: str) -> str:
     return f"IV0000-{title_id}_00-RASPBERRYNATIVE0"
 
 
+# names that say nothing: what an .npdm or a folder is called when nobody gave the program a real title
+GENERIC_TITLES = {"", "application", "app", "main", "game", "unknown", "nx", "null", "none"}
+
+
+def pick_title(*candidates: str | None, override: str | None = None, fallback: str = "RaspBerry") -> str:
+    """The name the PS4 shows under the tile: the first candidate that is not generic ("Application" is what an
+    .npdm without a name says, and it is what the PS4 showed for the first self-test package). An explicit title wins.
+    Control characters are dropped, and the result is cut to what param.sfo can hold (128 bytes with the end mark)."""
+    def clean(s: str | None) -> str:
+        return " ".join("".join(ch if ch.isprintable() else " " for ch in (s or "")).split())
+    name = clean(override)
+    if not name:
+        name = next((c for c in map(clean, candidates) if c.lower() not in GENERIC_TITLES), "") or fallback
+    while len(name.encode("utf-8")) > 120:
+        name = name[:-1]
+    return name.rstrip() or fallback
+
+
 def sdk_dir() -> Path:
     return Path(os.environ.get("RB_SDK_DIR") or PS4_DIR / "sdk-dl")
 
@@ -62,7 +80,8 @@ class PkgResult:
 
 
 def build_pkg(project: Path | str, out_dir: Path | str, title: str, game_id: str, switch_title_id: int = 0,
-              icon: Path | None = None, log=lambda s: None) -> PkgResult:
+              icon: Path | None = None, log=lambda s: None, pic1: Path | None = None, kind: str = "game") -> PkgResult:
+    """icon: the tile (icon0.png); pic1: the picture behind the app on the PS4 home screen; kind: "game" or "selftest"."""
     missing = missing_toolchain_parts()
     if missing:
         raise ToolchainMissing("the PS4 toolchain is not set up (run ps4/fetch-sdk.sh). Missing: " + ", ".join(missing))
@@ -71,7 +90,8 @@ def build_pkg(project: Path | str, out_dir: Path | str, title: str, game_id: str
     cid = content_id(tid)
     elf = project / "game.elf"
     for cmd in (["bash", str(PS4_DIR / "build-elf.sh"), str(project), str(elf)],
-                ["bash", str(PS4_DIR / "package.sh"), str(project), str(elf), str(out_dir), title, tid, cid, str(icon or "")]):
+                ["bash", str(PS4_DIR / "package.sh"), str(project), str(elf), str(out_dir), title, tid, cid, str(icon or ""),
+                 str(pic1 or ""), kind]):
         r = subprocess.run(cmd, capture_output=True, text=True)
         log(r.stdout[-2000:])
         if r.returncode:

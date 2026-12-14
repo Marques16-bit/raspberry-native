@@ -94,6 +94,12 @@ def emit_project(an: Analysis, out: Path, funcs_per_file: int = 250, source_name
     for f in (ROOT / "runtime").iterdir():
         if f.suffix in (".c", ".h"):
             shutil.copy2(f, out / "runtime" / f.name)
+    # the PS4 app (screen, music, controller): copied whole; only ps4/build-elf.sh compiles it
+    app_dir = out / "runtime" / "app"
+    app_dir.mkdir(parents=True, exist_ok=True)
+    for f in (ROOT / "runtime" / "app").iterdir():
+        if f.suffix in (".c", ".h") and f.name != "rb_sim.c":
+            shutil.copy2(f, app_dir / f.name)
 
     addrs = sorted(an.functions)
     (gen / "rb_gen.h").write_text(

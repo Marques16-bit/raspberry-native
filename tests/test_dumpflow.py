@@ -186,8 +186,10 @@ class DumpFlow(unittest.TestCase):
                 self.assertEqual((self.ws.cache / "test-game" / sub / n).read_bytes(), (self.ws.cache / "loose" / sub / n).read_bytes(), f"{sub}/{n}")
 
     def _fake_pkg(self, seen):
-        def build_pkg(project, out_dir, title, game_id, switch_title_id=0, icon=None, log=lambda s: None):
+        def build_pkg(project, out_dir, title, game_id, switch_title_id=0, icon=None, log=lambda s: None, pic1=None, kind="game"):
             rom = Path(project) / "data" / "romfs.bin"
+            seen["pic1"] = Path(pic1).read_bytes() if pic1 and Path(pic1).is_file() else None
+            seen["kind"] = kind
             seen["rom"] = rom.read_bytes() if rom.is_file() else None
             seen["title"], seen["icon"] = title, (Path(icon).read_bytes() if icon and Path(icon).is_file() else None)
             seen["estimate"] = storage.estimate_pkg_bytes(project)
@@ -238,6 +240,48 @@ class DumpFlow(unittest.TestCase):
         self.assertIsNotNone(seen["icon"])
         im = Image.open(io.BytesIO(seen["icon"]))
         self.assertEqual((im.format, im.size), ("PNG", (512, 512)))
+        # the picture behind the app on the PS4 home screen is made from the same icon: full screen, not a stretched tile
+        self.assertIsNotNone(seen["pic1"])
+        bg = Image.open(io.BytesIO(seen["pic1"]))
+        self.assertEqual((bg.format, bg.size), ("PNG", (1920, 1080)))
+        self.assertEqual(seen["kind"], "game")
+        mid, edge = bg.getpixel((960, 540)), bg.getpixel((20, 20))
+        self.assertGreater(mid[0], edge[0])             # the icon (a red one) sits in the middle of a darker surround
+
+    def test_the_title_and_kind_asked_for_reach_the_package_step(self):
+        self.give_keys()
+        self.game()
+        seen = {}
+        with mock.patch.object(pkgtool, "missing_toolchain_parts", return_value=[]), \
+                mock.patch.object(pkgtool, "build_pkg", side_effect=self._fake_pkg(seen)):
+            r = self.ws.build("test-game", title="RaspBerry", kind="selftest")
+        self.assertEqual(r.status, "packaged", r.message)
+        self.assertEqual((seen["title"], seen["kind"]), ("RaspBerry", "selftest"))
+
+    def test_the_self_test_package_is_the_raspberry_app(self):
+        # ps4.yml builds `selftest` from a synthetic program whose .npdm says "Application": the tile must say RaspBerry,
+        # and the workflow does not need to pass anything for that
+        self.give_keys()
+        seen = {}
+        programs.write_exefs(self.ws.games / "selftest", *programs.arithmetic_program()[:2])
+        with mock.patch.object(pkgtool, "missing_toolchain_parts", return_value=[]), \
+                mock.patch.object(pkgtool, "build_pkg", side_effect=self._fake_pkg(seen)):
+            r = self.ws.build("selftest", allow_unlisted=True)
+        self.assertEqual(r.status, "packaged", r.message)
+        self.assertEqual((seen["title"], seen["kind"]), ("RaspBerry", "selftest"))
+
+    def test_a_program_without_a_real_name_is_not_called_application(self):
+        # a loose ExeFS whose .npdm says "Application" (what the self-test program says): the folder's name is used instead
+        self.give_keys()
+        seen = {}
+        d = self.ws.games / "my-demo"
+        programs.write_exefs(d, *programs.arithmetic_program()[:2])
+        with mock.patch.object(pkgtool, "missing_toolchain_parts", return_value=[]), \
+                mock.patch.object(pkgtool, "build_pkg", side_effect=self._fake_pkg(seen)):
+            r = self.ws.build("my-demo", allow_unlisted=True)
+        self.assertEqual(r.status, "packaged", r.message)
+        self.assertNotEqual(seen["title"].lower(), "application")
+        self.assertEqual((seen["title"], seen["kind"]), ("my-demo", "game"))
 
     def test_space_is_counted_for_the_data_twice(self):
         """While packaging there is the copy of the data in the project and the package that holds it."""

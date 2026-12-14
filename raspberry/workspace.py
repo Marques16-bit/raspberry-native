@@ -31,6 +31,7 @@ from .settings import Settings
 from .version import VERSION
 
 ROOT = Path(__file__).resolve().parent.parent
+SELFTEST_ID = "selftest"     # the folder the self-test workflow (ps4.yml) puts its synthetic program in
 DEFAULT_CATALOG = ROOT / "RaspBerry" / "config" / "games.json"
 
 DUMP_EXT = (".nsp", ".xci", ".nsz", ".xcz")
@@ -261,7 +262,8 @@ class Workspace:
         return d / "exefs" if (d / "exefs").is_dir() else d
 
     # ---- the build
-    def build(self, game_id: str, log=lambda s: None, check_c: bool = False, allow_unlisted: bool = False, make_pkg: bool = True) -> BuildResult:
+    def build(self, game_id: str, log=lambda s: None, check_c: bool = False, allow_unlisted: bool = False, make_pkg: bool = True,
+              title: str | None = None, kind: str | None = None) -> BuildResult:
         res = BuildResult(game_id, "failed")
         stamp = time.strftime("%Y%m%d-%H%M%S")
         logf = self.logs / f"{game_id}-{stamp}.log"
@@ -280,7 +282,7 @@ class Workspace:
             logf.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
         try:
-            self._build(res, say, check_c, allow_unlisted, make_pkg)
+            self._build(res, say, check_c, allow_unlisted, make_pkg, title, kind)
         except Exception as ex:   # the menu must show what happened, not die
             res.status = "failed"
             res.message = f"{type(ex).__name__}: {ex}"
@@ -295,7 +297,8 @@ class Workspace:
         except ValueError:
             return None
 
-    def _build(self, res: BuildResult, say, check_c: bool, allow_unlisted: bool, make_pkg: bool) -> BuildResult:
+    def _build(self, res: BuildResult, say, check_c: bool, allow_unlisted: bool, make_pkg: bool,
+               title_override: str | None = None, kind: str | None = None) -> BuildResult:
         s = self.settings()
         entries = {e.id: e for e in self.scan()}
         e = entries.get(res.game_id)
@@ -400,8 +403,14 @@ class Workspace:
                             step[0] = pct - pct % 10
                             say(f"  data: {step[0]}%")
                     intake.extract_romfs(base, rom_file, keys, progress)
-            title = m.game.name if m else (e.name or e.npdm_name or Path(e.folder).stem)
-            pr = pkgtool.build_pkg(proj, self.pkg, title, e.id, e.title_id, icon=icon, log=say)
+            if e.id == SELFTEST_ID:
+                # the project's own test package (ps4.yml builds it from a synthetic program): it is the RaspBerry app, not a game
+                title_override, kind = title_override or "RaspBerry", kind or "selftest"
+            title = pkgtool.pick_title(m.game.name if m else None, e.name, e.npdm_name, Path(e.folder).stem, override=title_override)
+            kind = kind or "game"
+            say(f"the PS4 will show this program as: {title}")
+            pic1 = self._pic1(icon, proj / "pic1.png") if icon else None
+            pr = pkgtool.build_pkg(proj, self.pkg, title, e.id, e.title_id, icon=icon, log=say, pic1=pic1, kind=kind)
         except (IntakeError, crypto.CryptoMissing) as ex:
             res.message = f"translated, but the package was not made: {ex}"
             say(res.message, important=True)
@@ -434,6 +443,20 @@ class Workspace:
             im.save(out, "PNG")
             return out
         except Exception:       # an icon is a nicety; never the reason a build fails
+            return None
+
+    def _pic1(self, icon: Path, out: Path) -> Path | None:
+        """The picture behind the app on the PS4 home screen, made from the game's own icon (a blurred, darkened copy
+        filling the screen with the icon in the middle); None without Pillow, and then the berry picture is used."""
+        try:
+            from PIL import Image, ImageEnhance, ImageFilter
+            ic = Image.open(icon).convert("RGB")
+            bg = ic.resize((1920, 1920), Image.BICUBIC).crop((0, 420, 1920, 1500)).filter(ImageFilter.GaussianBlur(40))
+            bg = ImageEnhance.Brightness(bg).enhance(0.45)
+            bg.paste(ic.resize((640, 640), Image.LANCZOS), (1920 // 2 - 320, 1080 // 2 - 320))
+            bg.save(out, "PNG")
+            return out
+        except Exception:       # a picture is a nicety; never the reason a build fails
             return None
 
     # ---- numbers for the menu

@@ -115,14 +115,62 @@ def make_mark(path: Path):
     path.write_text("\n".join(out), encoding="utf-8")
 
 
+def _glow(img: Image.Image, cx: float, cy: float, radius: float, color, alpha: int):
+    """A soft round light: a disc, blurred, laid over the picture."""
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(layer).ellipse([cx - radius, cy - radius, cx + radius, cy + radius], fill=tuple(color) + (alpha,))
+    layer = layer.filter(ImageFilter.GaussianBlur(radius * 0.45))
+    base = img.convert("RGBA")
+    base.alpha_composite(layer)
+    img.paste(base.convert("RGB"))
+
+
+def _night(size, glows, rings):
+    """The app's own look: aubergine to indigo, pink and violet lights, thin bubbles."""
+    w, h = size
+    img = Image.new("RGB", size)
+    px = img.load()
+    c0, c1 = (44, 12, 56), (10, 14, 46)
+    for y in range(h):
+        for x in range(w):
+            t = (x / w * 0.55 + y / h * 0.45)
+            px[x, y] = lerp(c0, c1, t)
+    for cx, cy, r, col, a in glows:
+        _glow(img, cx * w, cy * h, r * w, col, a)
+    d = ImageDraw.Draw(img, "RGBA")
+    for cx, cy, r, col, a in rings:
+        d.ellipse([cx * w - r * w, cy * h - r * w, cx * w + r * w, cy * h + r * w], outline=tuple(col) + (a,), width=max(1, int(w * 0.002)))
+        d.ellipse([cx * w - r * w * 0.5, cy * h - r * w * 0.5, cx * w + r * w * 0.5, cy * h + r * w * 0.5], fill=tuple(col) + (a // 5,))
+    return img
+
+
+PINK, VIOLET, TEAL = (255, 70, 130), (110, 70, 230), (60, 200, 200)
+RINGS = [(0.12, 0.2, 0.035, PINK, 90), (0.85, 0.15, 0.05, VIOLET, 80), (0.9, 0.78, 0.03, TEAL, 80), (0.08, 0.82, 0.045, VIOLET, 70),
+         (0.62, 0.9, 0.025, PINK, 90), (0.3, 0.08, 0.02, TEAL, 80), (0.72, 0.3, 0.015, PINK, 80)]
+
+
 def make_icon(path: Path):
-    """The package icon used when a game has none of its own: 512x512, the berry on the cover's dark background."""
+    """The tile in the PS4 menu (sce_sys/icon0.png, 512x512) for a package with no icon of its own: the berry, large, on the app's night."""
     S = 512
-    img = Image.new("RGB", (S, S), (22, 14, 30))
-    d = ImageDraw.Draw(img)
-    for i in range(S):                                   # a soft vertical gradient
-        d.line([(0, i), (S, i)], fill=lerp((34, 20, 44), (14, 9, 20), i / S))
-    draw_berry(img, S / 2, S * 0.56, 21.0)
+    img = _night((S, S), [(0.78, 0.15, 0.45, PINK, 105), (0.15, 0.95, 0.5, VIOLET, 140)], RINGS)
+    _glow(img, S * 0.5, S * 0.52, S * 0.36, PINK, 36)
+    draw_berry(img, S / 2, S * 0.56, 22.0)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(path, optimize=True)
+
+
+def make_pic1(path: Path):
+    """The picture behind the app on the PS4 home screen (sce_sys/pic1.png, 1920x1080): the same night, the berry on the right,
+    the name on the left. The system draws its own bars at the top and the bottom, so the middle is what shows."""
+    W, H = 1920, 1080
+    img = _night((W, H), [(0.80, 0.35, 0.36, PINK, 95), (0.1, 1.0, 0.4, VIOLET, 130), (0.55, 1.05, 0.3, TEAL, 70), (0.07, 0.1, 0.2, PINK, 70)], RINGS)
+    _glow(img, W * 0.76, H * 0.5, 330, PINK, 36)
+    draw_berry(img, W * 0.76, H * 0.52, 38.0)
+    d = ImageDraw.Draw(img, "RGBA")
+    name = ImageFont.truetype(FONT_BOLD, 170)
+    d.text((152 + 4, 372 + 6), "RaspBerry", font=name, fill=(0, 0, 0, 110))
+    d.text((152, 372), "RaspBerry", font=name, fill=(250, 240, 246))
+    d.text((158, 590), "Switch \u2192 PS4 recompiler", font=ImageFont.truetype(FONT, 46), fill=(196, 180, 206))
     path.parent.mkdir(parents=True, exist_ok=True)
     img.save(path, optimize=True)
 
@@ -131,4 +179,5 @@ if __name__ == "__main__":
     make_cover(ROOT / "assets" / "cover.png")
     make_mark(ROOT / "raspberry" / "ui" / "mark.svg")
     make_icon(ROOT / "ps4" / "icon0-default.png")
-    print("wrote assets/cover.png, raspberry/ui/mark.svg and ps4/icon0-default.png")
+    make_pic1(ROOT / "ps4" / "pic1-default.png")
+    print("wrote assets/cover.png, raspberry/ui/mark.svg, ps4/icon0-default.png and ps4/pic1-default.png")
